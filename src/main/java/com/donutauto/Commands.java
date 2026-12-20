@@ -8,7 +8,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.block.LeverBlock;
 import net.minecraft.text.Text;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.util.math.BlockPos;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -23,6 +27,8 @@ import java.util.Map;
  *            dumpnext [count]      (writes the next menu(s) you open to a file)
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
+ *            lever set             (look at the XP shower lever, then run this)
+ *            shower <loc> <level>  (walk to the saved spot, run the shower until this level)
  *            buyxp <bottles> <pricePerBottle>                  (create an XP bottle order in /orders and wait for it)
  *            sellah <count> <price>                            (list shulker boxes with /ah sell, e.g. 2m)
  *            buybooks <loc> <enchant> <level> <count> <maxEmeralds> (walk to a saved villager spot, buy books)
@@ -116,6 +122,25 @@ public final class Commands {
 										}
 										return 1;
 									})))))))
+				.then(ClientCommandManager.literal("lever")
+					.then(ClientCommandManager.literal("set").executes(ctx -> {
+						setLever(ctx);
+						return 1;
+					})))
+				.then(ClientCommandManager.literal("shower")
+					.then(ClientCommandManager.argument("loc", StringArgumentType.word())
+						.then(ClientCommandManager.argument("level", IntegerArgumentType.integer(1, 100)).executes(ctx -> {
+							String loc = StringArgumentType.getString(ctx, "loc");
+							if (!Config.get().locations.containsKey(loc)) {
+								say(ctx, "unknown location " + loc + " (stand at the shower spot and run /donutauto loc set " + loc + ")");
+								return 0;
+							}
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new WalkTask(loc),
+								new XpShowerTask(IntegerArgumentType.getInteger(ctx, "level")))) {
+								return startRejected(ctx);
+							}
+							return 1;
+						}))))
 				.then(ClientCommandManager.literal("buyxp")
 					.then(ClientCommandManager.argument("bottles", IntegerArgumentType.integer(1, 100000))
 						.then(ClientCommandManager.argument("price", IntegerArgumentType.integer(1)).executes(ctx -> {
@@ -235,6 +260,32 @@ public final class Commands {
 		cfg.homeSet = true;
 		cfg.save();
 		say(ctx, "home saved: " + (int) cfg.homeX + " " + (int) cfg.homeY + " " + (int) cfg.homeZ + " in " + cfg.homeDimension);
+	}
+
+	private static void setLever(CommandContext<FabricClientCommandSource> ctx) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.player == null || client.world == null) {
+			say(ctx, "not in a world");
+			return;
+		}
+		if (!(client.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+			say(ctx, "look at the lever (close to it) and run this again");
+			return;
+		}
+		BlockPos pos = hit.getBlockPos();
+		if (!(client.world.getBlockState(pos).getBlock() instanceof LeverBlock)) {
+			say(ctx, "that block is not a lever: " + client.world.getBlockState(pos).getBlock().getName().getString());
+			return;
+		}
+		Config.Loc loc = new Config.Loc();
+		loc.x = pos.getX();
+		loc.y = pos.getY();
+		loc.z = pos.getZ();
+		loc.dim = client.world.getRegistryKey().getValue().toString();
+		Config cfg = Config.get();
+		cfg.lever = loc;
+		cfg.save();
+		say(ctx, "lever saved at " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
 	}
 
 	private static void setLoc(CommandContext<FabricClientCommandSource> ctx, String name) {

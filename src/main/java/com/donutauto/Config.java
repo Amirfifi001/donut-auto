@@ -37,6 +37,9 @@ public class Config {
 	public int dangerRadius = 40;
 	public List<String> friends = new ArrayList<>();
 	public boolean leaveOnDamage = true;
+	/** Leave at once when an end crystal, TNT or TNT minecart is seen within hazardRadius blocks (before any damage). */
+	public boolean leaveOnExplosive = true;
+	public int hazardRadius = 16;
 	public double minHealth = 8.0;
 	/** Stop the tasks when they make no progress for this long. */
 	public int stuckSeconds = 120;
@@ -78,6 +81,14 @@ public class Config {
 	public int homeTeleportWaitSeconds = 15;
 	public int homeMaxAttempts = 3;
 	public int settleSecondsAfterJoin = 5;
+
+	// ---- XP shower (XpShowerTask) ----
+	/** The shower lever (/donutauto lever set while looking at it). */
+	public Loc lever;
+	/** Lever off when more XP orbs than this lie around the player. */
+	public int showerMaxOrbs = 10;
+	/** Orbs are counted within this many blocks of the player. */
+	public int showerOrbRadius = 8;
 
 	// ---- XP orders (BuyXpTask): hard limits so a typo cannot spend too much ----
 	/** Refuse an order whose price per bottle is above this. */

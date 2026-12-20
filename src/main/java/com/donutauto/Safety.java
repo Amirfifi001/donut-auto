@@ -4,7 +4,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.world.ClientWorld;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.TntEntity;
+import net.minecraft.entity.decoration.EndCrystalEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.entity.vehicle.TntMinecartEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 
@@ -49,6 +53,14 @@ public class Safety {
 		}
 		lastPos = pos;
 
+		if (cfg.leaveOnExplosive && cfg.hazardRadius > 0) {
+			Entity hazard = nearestHazard(w, p, cfg.hazardRadius);
+			if (hazard != null) {
+				emergencyLeave(client, hazard.getType().getName().getString() + " within " + (int) p.distanceTo(hazard) + " blocks");
+				return true;
+			}
+		}
+
 		for (PlayerEntity other : w.getPlayers()) {
 			if (other == p) continue;
 			String name = other.getName().getString();
@@ -60,6 +72,21 @@ public class Safety {
 			}
 		}
 		return false;
+	}
+
+	/** An end crystal, primed TNT or TNT minecart near the player, or null. */
+	private static Entity nearestHazard(ClientWorld w, ClientPlayerEntity p, int radius) {
+		Entity best = null;
+		double bestDistance = Double.MAX_VALUE;
+		for (Entity e : w.getEntitiesByClass(Entity.class, p.getBoundingBox().expand(radius),
+			e -> e instanceof EndCrystalEntity || e instanceof TntEntity || e instanceof TntMinecartEntity)) {
+			double d = p.squaredDistanceTo(e);
+			if (d < bestDistance) {
+				bestDistance = d;
+				best = e;
+			}
+		}
+		return best;
 	}
 
 	private static boolean isFriend(Config cfg, String name) {

@@ -10,6 +10,7 @@ import java.util.Locale;
  *   buybooks <loc> <enchant> <level> <count> <maxEmeralds>   (walks to <loc> first)
  *   anvil <helmet|chestplate|leggings|boots> <count>
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
+ *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
  *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
  * A bad line means nothing starts: the first error is returned.
@@ -65,6 +66,14 @@ public final class Jobs {
 						int price = Integer.parseInt(w[2]);
 						if (bottles < 1 || bottles > 100000 || price < 1) return err(where + "bottles 1..100000, price at least 1");
 						tasks.add(new BuyXpTask(bottles, price));
+					}
+					case "shower" -> {
+						if (w.length != 3) return err(where + "usage: shower <loc> <level>");
+						if (!Config.get().locations.containsKey(w[1])) return err(where + "unknown location " + w[1]);
+						int lvl = Integer.parseInt(w[2]);
+						if (lvl < 1 || lvl > 100) return err(where + "level must be 1..100");
+						tasks.add(new WalkTask(w[1]));
+						tasks.add(new XpShowerTask(lvl));
 					}
 					case "sellah" -> {
 						if (w.length != 3) return err(where + "usage: sellah <count> <price, like 2m>");

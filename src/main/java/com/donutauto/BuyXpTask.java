@@ -255,7 +255,7 @@ public class BuyXpTask implements Task {
 		signTicks++;
 		if (signTicks == 10) {
 			String text = switch (pending) {
-				case SEARCH -> "Enchanting";
+				case SEARCH -> "experience";
 				case AMOUNT -> String.valueOf(bottles);
 				case PRICE -> String.valueOf(price);
 				default -> null;
