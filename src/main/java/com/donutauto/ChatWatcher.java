@@ -56,6 +56,7 @@ public class ChatWatcher {
 
 		Config cfg = Config.get();
 		if (cfg.logChat) Alerts.info("chat: " + text);
+		if (DonutAutoClient.GUIWATCH.armed() > 0) Gui.note("chat: " + text);
 
 		MinecraftClient client = MinecraftClient.getInstance();
 		List<String> words = new ArrayList<>(cfg.alertWords);

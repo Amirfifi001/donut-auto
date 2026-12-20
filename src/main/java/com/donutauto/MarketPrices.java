@@ -29,7 +29,12 @@ public final class MarketPrices {
 			int separator = line.indexOf(':');
 			if (separator < 0) {
 				// DonutSMP AH style: a bare "$ 51" or "$ 1K" line (K/M are rounded by the server)
-				if (line.strip().startsWith("$")) amounts.merge(Kind.PRICE, PriceParser.parse(line), (a, b) -> a.equals(b) ? a : -1L);
+				String bare = line.strip();
+				if (bare.startsWith("$")) {
+					boolean each = bare.toLowerCase(Locale.ROOT).endsWith(" each");
+					if (each) bare = bare.substring(0, bare.length() - 5);
+					amounts.merge(each ? Kind.PER_ITEM : Kind.PRICE, PriceParser.parse(bare), (a, b) -> a.equals(b) ? a : -1L);
+				}
 				continue;
 			}
 			String label = line.substring(0, separator).strip().toLowerCase(Locale.ROOT);

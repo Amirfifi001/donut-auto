@@ -120,10 +120,10 @@ public final class Commands {
 						say(ctx, "open a menu now, it will be saved to config/");
 						return 1;
 					})
-					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 20)).executes(ctx -> {
+					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(0, 50)).executes(ctx -> {
 						int n = IntegerArgumentType.getInteger(ctx, "count");
 						DonutAutoClient.GUIWATCH.arm(n);
-						say(ctx, "the next " + n + " menus you open will be saved to config/");
+						say(ctx, n == 0 ? "menu saving stopped" : "the next " + n + " menus (and chat lines) will be saved to config/donutauto-menus.txt");
 						return 1;
 					})))
 				.then(ClientCommandManager.literal("friend")

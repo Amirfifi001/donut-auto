@@ -142,6 +142,17 @@ public final class Gui {
 		return true;
 	}
 
+	/** One line into config/donutauto-menus.txt (screen changes and chat while a dump is armed). */
+	public static void note(String text) {
+		try {
+			Path file = FabricLoader.getInstance().getConfigDir().resolve("donutauto-menus.txt");
+			Files.writeString(file, "[note " + java.time.LocalDateTime.now().withNano(0) + "] " + text + "\n",
+				java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		} catch (IOException ignored) {
+			// notes are optional
+		}
+	}
+
 	// ---------- dump ----------
 
 	public static String dump(HandledScreen<?> hs, boolean settled) {

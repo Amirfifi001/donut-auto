@@ -20,6 +20,7 @@ public class GuiWatch {
 	private int stableTicks;
 	private int elapsedTicks;
 	private boolean captured;
+	private String lastScreenClass = "none";
 
 	public void arm(int count) {
 		armed = Math.max(0, count);
@@ -32,6 +33,13 @@ public class GuiWatch {
 
 	public void tick(MinecraftClient client) {
 		if (armed <= 0) return;
+		String screenClass = client.currentScreen == null ? "none" : client.currentScreen.getClass().getName();
+		if (!screenClass.equals(lastScreenClass)) {
+			lastScreenClass = screenClass;
+			if (client.currentScreen != null && !(client.currentScreen instanceof HandledScreen<?>)) {
+				Gui.note("screen opened: " + screenClass + " | title: " + client.currentScreen.getTitle().getString());
+			}
+		}
 		HandledScreen<?> screen = Gui.screen(client);
 		if (screen == null || client.world == null || client.player == null || !client.player.isAlive()) {
 			observed = null;
