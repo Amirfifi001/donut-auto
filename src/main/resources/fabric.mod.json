@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "donutauto",
+  "version": "${version}",
+  "name": "DonutAuto",
+  "description": "Client-side armor-set planner and read-only market diagnostics for DonutSMP.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.donutauto.DonutAutoClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.9",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

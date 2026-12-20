@@ -1,0 +1,289 @@
+package com.donutauto;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * /donutauto start | stop | status | sethome | reload
+ *            friend add|remove <name>
+ *            loc set|remove|go <name> | loc list
+ *            jobs                  (check the "jobs" list in the config; /donutauto start or key J runs it)
+ *            dumpnext [count]      (writes the next menu(s) you open to a file)
+ *            anvil                 (cost plan for the armor recipe)
+ *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
+ *            buybooks <loc> <enchant> <level> <count> <maxEmeralds> (walk to a saved villager spot, buy books)
+ */
+public final class Commands {
+	private static final List<String> ARMOR_PIECES = List.of("helmet", "chestplate", "leggings", "boots");
+
+	private Commands() {}
+
+	public static void register() {
+		ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+			dispatcher.register(ClientCommandManager.literal("donutauto")
+				.then(ClientCommandManager.literal("start").executes(ctx -> {
+					if (!DonutAutoClient.TASKS.start(MinecraftClient.getInstance())) return startRejected(ctx);
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("stop").executes(ctx -> {
+					DonutAutoClient.TASKS.stop(MinecraftClient.getInstance(), "stopped by command");
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("panic").executes(ctx -> {
+					DonutAutoClient.panic(MinecraftClient.getInstance());
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("resume").executes(ctx -> {
+					if (!DonutAutoClient.TASKS.unlock()) {
+						say(ctx, "emergency stop is not active");
+						return 0;
+					}
+					say(ctx, "automatic controls unlocked; previous tasks were cancelled");
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("jobs").executes(ctx -> {
+					List<String> jobs = Config.get().jobs;
+					if (jobs.isEmpty()) {
+						say(ctx, "no jobs in config/donutauto.json (key \"jobs\"); start runs only the heartbeat test");
+						return 1;
+					}
+					Jobs.Result r = Jobs.parse(jobs);
+					say(ctx, r.error() == null ? "jobs OK: " + r.tasks().size() + " tasks" : "jobs invalid: " + r.error());
+					return r.error() == null ? 1 : 0;
+				}))
+				.then(ClientCommandManager.literal("status").executes(ctx -> {
+					status(ctx);
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("sethome").executes(ctx -> {
+					setHome(ctx);
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("reload").executes(ctx -> {
+					Config.reload();
+					say(ctx, "config reloaded");
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("anvil")
+					.executes(ctx -> {
+						anvilPlan(ctx);
+						return 1;
+					})
+					.then(ClientCommandManager.literal("run")
+						.then(ClientCommandManager.argument("piece", StringArgumentType.word())
+							.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 108)).executes(ctx -> {
+								String piece = StringArgumentType.getString(ctx, "piece").toLowerCase();
+								if (!ARMOR_PIECES.contains(piece)) {
+									say(ctx, "piece must be one of " + ARMOR_PIECES);
+									return 0;
+								}
+								int n = IntegerArgumentType.getInteger(ctx, "count");
+								if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new AnvilTask(piece, n))) {
+									return startRejected(ctx);
+								}
+								return 1;
+							})))))
+				.then(ClientCommandManager.literal("buybooks")
+					.then(ClientCommandManager.argument("villager", StringArgumentType.word())
+						.then(ClientCommandManager.argument("enchant", StringArgumentType.word())
+							.then(ClientCommandManager.argument("level", IntegerArgumentType.integer(1, 5))
+								.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 2304))
+									.then(ClientCommandManager.argument("maxEmeralds", IntegerArgumentType.integer(1, 64)).executes(ctx -> {
+										String enchant = StringArgumentType.getString(ctx, "enchant").toLowerCase();
+										if (AnvilPlanner.parse(enchant + ":" + IntegerArgumentType.getInteger(ctx, "level")) == null) {
+											say(ctx, "unknown enchantment or level, example: buybooks lib mending 1 12 20");
+											return 0;
+										}
+										if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(),
+											new WalkTask(StringArgumentType.getString(ctx, "villager")),
+											new BuyBooksTask(enchant, IntegerArgumentType.getInteger(ctx, "level"),
+												IntegerArgumentType.getInteger(ctx, "count"), IntegerArgumentType.getInteger(ctx, "maxEmeralds")))) {
+											return startRejected(ctx);
+										}
+										return 1;
+									})))))))
+				.then(ClientCommandManager.literal("dumpnext")
+					.executes(ctx -> {
+						DonutAutoClient.GUIWATCH.arm(1);
+						say(ctx, "open a menu now, it will be saved to config/");
+						return 1;
+					})
+					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 20)).executes(ctx -> {
+						int n = IntegerArgumentType.getInteger(ctx, "count");
+						DonutAutoClient.GUIWATCH.arm(n);
+						say(ctx, "the next " + n + " menus you open will be saved to config/");
+						return 1;
+					})))
+				.then(ClientCommandManager.literal("friend")
+					.then(ClientCommandManager.literal("add")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+							String name = StringArgumentType.getString(ctx, "name");
+							Config cfg = Config.get();
+							if (!cfg.friends.contains(name)) cfg.friends.add(name);
+							cfg.save();
+							say(ctx, "friend added: " + name);
+							return 1;
+						})))
+					.then(ClientCommandManager.literal("remove")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+							String name = StringArgumentType.getString(ctx, "name");
+							Config cfg = Config.get();
+							cfg.friends.removeIf(f -> f.equalsIgnoreCase(name));
+							cfg.save();
+							say(ctx, "friend removed: " + name);
+							return 1;
+						}))))
+				.then(ClientCommandManager.literal("loc")
+					.then(ClientCommandManager.literal("list").executes(ctx -> {
+						Config cfg = Config.get();
+						if (cfg.locations.isEmpty()) say(ctx, "no locations saved");
+						cfg.locations.forEach((n, l) -> say(ctx,
+							n + ": " + (int) l.x + " " + (int) l.y + " " + (int) l.z + " (" + l.dim + ")"));
+						return 1;
+					}))
+					.then(ClientCommandManager.literal("set")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+							setLoc(ctx, StringArgumentType.getString(ctx, "name"));
+							return 1;
+						})))
+					.then(ClientCommandManager.literal("remove")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+							String name = StringArgumentType.getString(ctx, "name");
+							Config cfg = Config.get();
+							boolean removed = cfg.locations.remove(name) != null;
+							cfg.save();
+							say(ctx, removed ? "removed " + name : "no such location: " + name);
+							return 1;
+						})))
+					.then(ClientCommandManager.literal("go")
+						.then(ClientCommandManager.argument("name", StringArgumentType.word()).executes(ctx -> {
+							String name = StringArgumentType.getString(ctx, "name");
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new WalkTask(name))) {
+								return startRejected(ctx);
+							}
+							return 1;
+						}))))
+			));
+	}
+
+	private static int startRejected(CommandContext<FabricClientCommandSource> ctx) {
+		if (DonutAutoClient.TASKS.isHalted()) say(ctx, "emergency stop active; use /donutauto resume");
+		else if (DonutAutoClient.TASKS.isRunning()) say(ctx, "a task is already running; stop it first");
+		else say(ctx, "not in a world");
+		return 0;
+	}
+
+	private static void status(CommandContext<FabricClientCommandSource> ctx) {
+		Config cfg = Config.get();
+		say(ctx, "tasks: " + DonutAutoClient.TASKS.describe());
+		say(ctx, "join/home: " + DonutAutoClient.POSTJOIN.describe() + ", home set: " + cfg.homeSet);
+		say(ctx, "reconnect: " + DonutAutoClient.RECONNECT.describe());
+		say(ctx, "ping: " + DonutAutoClient.LAG.ping() + " ms, lagging: " + DonutAutoClient.LAG.isLagging());
+		say(ctx, "breaks: " + DonutAutoClient.SCHEDULE.describe());
+		say(ctx, "locations: " + cfg.locations.size() + ", friends: " + cfg.friends.size());
+	}
+
+	private static void setHome(CommandContext<FabricClientCommandSource> ctx) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		ClientPlayerEntity p = client.player;
+		if (p == null || client.world == null) {
+			say(ctx, "not in a world");
+			return;
+		}
+		Config cfg = Config.get();
+		cfg.homeX = p.getX();
+		cfg.homeY = p.getY();
+		cfg.homeZ = p.getZ();
+		cfg.homeDimension = client.world.getRegistryKey().getValue().toString();
+		cfg.homeSet = true;
+		cfg.save();
+		say(ctx, "home saved: " + (int) cfg.homeX + " " + (int) cfg.homeY + " " + (int) cfg.homeZ + " in " + cfg.homeDimension);
+	}
+
+	private static void setLoc(CommandContext<FabricClientCommandSource> ctx, String name) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		ClientPlayerEntity p = client.player;
+		if (p == null || client.world == null) {
+			say(ctx, "not in a world");
+			return;
+		}
+		Config.Loc loc = new Config.Loc();
+		loc.x = p.getX();
+		loc.y = p.getY();
+		loc.z = p.getZ();
+		loc.dim = client.world.getRegistryKey().getValue().toString();
+		Config cfg = Config.get();
+		cfg.locations.put(name, loc);
+		cfg.save();
+		say(ctx, "location " + name + " saved: " + (int) loc.x + " " + (int) loc.y + " " + (int) loc.z);
+	}
+
+	private static void anvilPlan(CommandContext<FabricClientCommandSource> ctx) {
+		Config cfg = Config.get();
+		if (cfg.shulkersPerSet < 1 || cfg.recipe.size() != ARMOR_PIECES.size()
+			|| !cfg.recipe.keySet().containsAll(ARMOR_PIECES)) {
+			say(ctx, "expected a positive shulker count and recipes for helmet, chestplate, leggings and boots");
+			return;
+		}
+		Map<String, AnvilPlanner.Plan> plans = new LinkedHashMap<>();
+		Map<AnvilPlanner.Enchant, Integer> bookCounts = new LinkedHashMap<>();
+		long perShulker = 0;
+		for (String piece : ARMOR_PIECES) {
+			List<String> specs = cfg.recipe.get(piece);
+			if (specs == null || specs.isEmpty()) {
+				say(ctx, piece + ": no enchantments configured");
+				return;
+			}
+			List<AnvilPlanner.Enchant> books = new ArrayList<>();
+			for (String spec : specs) {
+				AnvilPlanner.Enchant enchant = AnvilPlanner.parse(spec);
+				if (enchant == null) {
+					say(ctx, piece + ": unsupported enchantment or invalid level");
+					return;
+				}
+				if (!AnvilPlanner.canApplyTo(piece, enchant)) {
+					say(ctx, piece + ": cannot apply " + enchant);
+					return;
+				}
+				books.add(enchant);
+			}
+			AnvilPlanner.Plan plan;
+			try {
+				plan = AnvilPlanner.best(books);
+			} catch (IllegalArgumentException e) {
+				say(ctx, piece + ": " + e.getMessage());
+				return;
+			}
+			if (!plan.possible()) {
+				say(ctx, piece + ": TOO EXPENSIVE (steps: " + plan.stepCosts() + ")");
+				return;
+			}
+			plans.put(piece, plan);
+			books.forEach(book -> bookCounts.merge(book, 1, Integer::sum));
+			perShulker += plan.xpPoints();
+		}
+		plans.forEach((piece, plan) -> say(ctx, piece + ": " + plan.order() + " | steps " + plan.stepCosts()
+			+ " | " + plan.totalLevels() + " levels, " + plan.xpPoints() + " xp"));
+		long perSet = perShulker * cfg.shulkersPerSet;
+		say(ctx, "one shulker (4 pieces): " + perShulker + " xp points");
+		say(ctx, "one set (" + cfg.shulkersPerSet + " shulkers): " + perSet + " xp points, about "
+			+ Math.round(XpMath.bottlesFor(perSet)) + " bottles at 7 points each");
+		bookCounts.forEach((book, count) -> say(ctx, book + ": " + (long) count * cfg.shulkersPerSet + " books per set"));
+	}
+
+	private static void say(CommandContext<FabricClientCommandSource> ctx, String text) {
+		ctx.getSource().sendFeedback(Text.literal("[DonutAuto] " + text));
+	}
+}
