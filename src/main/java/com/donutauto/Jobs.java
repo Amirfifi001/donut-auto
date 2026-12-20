@@ -9,6 +9,8 @@ import java.util.Locale;
  *   walk <loc>
  *   buybooks <loc> <enchant> <level> <count> <maxEmeralds>   (walks to <loc> first)
  *   anvil <helmet|chestplate|leggings|boots> <count>
+ *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
+ *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
  * A bad line means nothing starts: the first error is returned.
  */
@@ -57,8 +59,22 @@ public final class Jobs {
 						tasks.add(new WalkTask(w[1]));
 						tasks.add(new BuyBooksTask(enchant, level, count, price));
 					}
+					case "buyxp" -> {
+						if (w.length != 3) return err(where + "usage: buyxp <bottles> <pricePerBottle>");
+						int bottles = Integer.parseInt(w[1]);
+						int price = Integer.parseInt(w[2]);
+						if (bottles < 1 || bottles > 100000 || price < 1) return err(where + "bottles 1..100000, price at least 1");
+						tasks.add(new BuyXpTask(bottles, price));
+					}
+					case "sellah" -> {
+						if (w.length != 3) return err(where + "usage: sellah <count> <price, like 2m>");
+						int n = Integer.parseInt(w[1]);
+						if (n < 1 || n > 18) return err(where + "count must be 1..18");
+						if (!SellAhTask.PRICE.matcher(w[2]).matches()) return err(where + "price like 2m, 500k or 1500000");
+						tasks.add(new SellAhTask(n, w[2].toLowerCase(Locale.ROOT)));
+					}
 					default -> {
-						return err(where + "unknown step (orders, AH, shower and packing are not built yet)");
+						return err(where + "unknown step (XP shower and shulker packing are not built yet)");
 					}
 				}
 			} catch (NumberFormatException e) {

@@ -23,6 +23,8 @@ import java.util.Map;
  *            dumpnext [count]      (writes the next menu(s) you open to a file)
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
+ *            buyxp <bottles> <pricePerBottle>                  (create an XP bottle order in /orders and wait for it)
+ *            sellah <count> <price>                            (list shulker boxes with /ah sell, e.g. 2m)
  *            buybooks <loc> <enchant> <level> <count> <maxEmeralds> (walk to a saved villager spot, buy books)
  */
 public final class Commands {
@@ -114,6 +116,29 @@ public final class Commands {
 										}
 										return 1;
 									})))))))
+				.then(ClientCommandManager.literal("buyxp")
+					.then(ClientCommandManager.argument("bottles", IntegerArgumentType.integer(1, 100000))
+						.then(ClientCommandManager.argument("price", IntegerArgumentType.integer(1)).executes(ctx -> {
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(),
+								new BuyXpTask(IntegerArgumentType.getInteger(ctx, "bottles"), IntegerArgumentType.getInteger(ctx, "price")))) {
+								return startRejected(ctx);
+							}
+							return 1;
+						}))))
+				.then(ClientCommandManager.literal("sellah")
+					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 18))
+						.then(ClientCommandManager.argument("price", StringArgumentType.word()).executes(ctx -> {
+							String price = StringArgumentType.getString(ctx, "price").toLowerCase();
+							if (!SellAhTask.PRICE.matcher(price).matches()) {
+								say(ctx, "price must look like 2m, 500k or 1500000");
+								return 0;
+							}
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(),
+								new SellAhTask(IntegerArgumentType.getInteger(ctx, "count"), price))) {
+								return startRejected(ctx);
+							}
+							return 1;
+						}))))
 				.then(ClientCommandManager.literal("dumpnext")
 					.executes(ctx -> {
 						DonutAutoClient.GUIWATCH.arm(1);

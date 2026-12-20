@@ -79,6 +79,14 @@ public class Config {
 	public int homeMaxAttempts = 3;
 	public int settleSecondsAfterJoin = 5;
 
+	// ---- XP orders (BuyXpTask): hard limits so a typo cannot spend too much ----
+	/** Refuse an order whose price per bottle is above this. */
+	public int maxBottlePrice = 5000;
+	/** Refuse an order whose total (with 2% tax) is above this. */
+	public long maxOrderSpend = 1_000_000;
+	/** How long to wait for an order to be filled before the task stops (the order stays open). */
+	public int xpOrderWaitMinutes = 20;
+
 	// ---- job list run by /donutauto start (see Jobs.java). Empty = only the heartbeat test. ----
 	public List<String> jobs = new ArrayList<>();
 
