@@ -184,8 +184,9 @@ public final class Gui {
 		Path directory = FabricLoader.getInstance().getConfigDir();
 		try {
 			Files.createDirectories(directory);
-			Path file = Files.createTempFile(directory, "donutauto-dump-", ".txt");
-			Files.writeString(file, sb.toString());
+			Path file = directory.resolve("donutauto-menus.txt");
+			String block = "===== menu captured " + java.time.LocalDateTime.now().withNano(0) + " =====\n" + sb + "\n\n";
+			Files.writeString(file, block, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 			return file.getFileName().toString();
 		} catch (IOException e) {
 			Alerts.notifyLocal("could not write the dump: " + e.getClass().getSimpleName());

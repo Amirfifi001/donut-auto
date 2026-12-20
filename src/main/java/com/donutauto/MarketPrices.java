@@ -27,7 +27,11 @@ public final class MarketPrices {
 		var amounts = new EnumMap<Kind, Long>(Kind.class);
 		for (String line : lore) {
 			int separator = line.indexOf(':');
-			if (separator < 0) continue;
+			if (separator < 0) {
+				// DonutSMP AH style: a bare "$ 51" or "$ 1K" line (K/M are rounded by the server)
+				if (line.strip().startsWith("$")) amounts.merge(Kind.PRICE, PriceParser.parse(line), (a, b) -> a.equals(b) ? a : -1L);
+				continue;
+			}
 			String label = line.substring(0, separator).strip().toLowerCase(Locale.ROOT);
 			Kind kind = switch (label) {
 				case "price" -> Kind.PRICE;
