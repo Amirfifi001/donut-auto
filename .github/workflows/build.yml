@@ -1,0 +1,37 @@
+name: DonutAuto packages
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+      - name: Build and stage the Fabric mod
+        run: gradle --no-daemon build stageMod --stacktrace
+      - name: Package the matching sources
+        run: |
+          shopt -s nullglob
+          jars=(build/release/donut-auto-*.jar)
+          test "${#jars[@]}" -eq 1
+          git archive --format=zip --prefix=donut-auto/ --output=build/release/donut-auto-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: donut-auto-jar-and-source
+          path: |
+            build/release/donut-auto-*.jar
+            build/release/donut-auto-source.zip
+          if-no-files-found: error
