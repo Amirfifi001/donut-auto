@@ -82,6 +82,14 @@ public class Config {
 	public int homeMaxAttempts = 3;
 	public int settleSecondsAfterJoin = 5;
 
+	// ---- anvil buying (BuyAnvilTask) ----
+	/** Only listings of exactly this many anvils count as "a stack". */
+	public int anvilStackSize = 64;
+	/** Refuse a stack that costs more than this (the lore price is rounded by the server). */
+	public long maxAnvilStackPrice = 5_000_000;
+	/** Item ids (without "minecraft:") that may be bought. Damaged anvils break soonest: remove "damaged_anvil" to skip them. */
+	public List<String> anvilKinds = new ArrayList<>(List.of("anvil", "chipped_anvil", "damaged_anvil"));
+
 	// ---- anvil spots (AnvilPlaceTask): the block spaces where an anvil should stand ----
 	public List<Loc> anvilSpots = new ArrayList<>();
 

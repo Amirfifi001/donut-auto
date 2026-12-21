@@ -27,6 +27,7 @@ import java.util.Map;
  *            dumpnext [count]      (writes the next menu(s) you open to a file)
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
+ *            buyanvil [stacks]     (buy the cheapest full stack of anvils on the AH)
  *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
  *            anvilplace            (fill every empty saved anvil spot from the inventory)
  *            lever set             (look at the XP shower lever, then run this)
@@ -143,6 +144,17 @@ public final class Commands {
 							}
 							return 1;
 						}))))
+				.then(ClientCommandManager.literal("buyanvil")
+					.executes(ctx -> {
+						if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new BuyAnvilTask(1))) return startRejected(ctx);
+						return 1;
+					})
+					.then(ClientCommandManager.argument("stacks", IntegerArgumentType.integer(1, 9)).executes(ctx -> {
+						if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new BuyAnvilTask(IntegerArgumentType.getInteger(ctx, "stacks")))) {
+							return startRejected(ctx);
+						}
+						return 1;
+					})))
 				.then(ClientCommandManager.literal("anvilspot")
 					.then(ClientCommandManager.literal("add").executes(ctx -> {
 						anvilSpotAdd(ctx);

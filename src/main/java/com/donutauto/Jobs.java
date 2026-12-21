@@ -11,6 +11,7 @@ import java.util.Locale;
  *   anvil <helmet|chestplate|leggings|boots> <count>
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
+ *   buyanvil <stacks>                      (buy the cheapest full stack of anvils on the AH, stacks times)
  *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
  *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
@@ -75,6 +76,12 @@ public final class Jobs {
 						if (lvl < 1 || lvl > 100) return err(where + "level must be 1..100");
 						tasks.add(new WalkTask(w[1]));
 						tasks.add(new XpShowerTask(lvl));
+					}
+					case "buyanvil" -> {
+						if (w.length != 2) return err(where + "usage: buyanvil <stacks>");
+						int n = Integer.parseInt(w[1]);
+						if (n < 1 || n > 9) return err(where + "stacks must be 1..9");
+						tasks.add(new BuyAnvilTask(n));
 					}
 					case "anvilplace" -> {
 						if (w.length != 1) return err(where + "usage: anvilplace");
