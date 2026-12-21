@@ -27,6 +27,8 @@ import java.util.Map;
  *            dumpnext [count]      (writes the next menu(s) you open to a file)
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
+ *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
+ *            anvilplace            (fill every empty saved anvil spot from the inventory)
  *            lever set             (look at the XP shower lever, then run this)
  *            shower <loc> <level>  (walk to the saved spot, run the shower until this level)
  *            buyxp <bottles> <pricePerBottle>                  (create an XP bottle order in /orders and wait for it)
@@ -141,6 +143,28 @@ public final class Commands {
 							}
 							return 1;
 						}))))
+				.then(ClientCommandManager.literal("anvilspot")
+					.then(ClientCommandManager.literal("add").executes(ctx -> {
+						anvilSpotAdd(ctx);
+						return 1;
+					}))
+					.then(ClientCommandManager.literal("clear").executes(ctx -> {
+						Config cfg = Config.get();
+						cfg.anvilSpots.clear();
+						cfg.save();
+						say(ctx, "anvil spots cleared");
+						return 1;
+					}))
+					.then(ClientCommandManager.literal("list").executes(ctx -> {
+						Config cfg = Config.get();
+						say(ctx, cfg.anvilSpots.size() + " anvil spots");
+						cfg.anvilSpots.forEach(l -> say(ctx, (int) l.x + " " + (int) l.y + " " + (int) l.z));
+						return 1;
+					})))
+				.then(ClientCommandManager.literal("anvilplace").executes(ctx -> {
+					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new AnvilPlaceTask())) return startRejected(ctx);
+					return 1;
+				}))
 				.then(ClientCommandManager.literal("buyxp")
 					.then(ClientCommandManager.argument("bottles", IntegerArgumentType.integer(1, 100000))
 						.then(ClientCommandManager.argument("price", IntegerArgumentType.integer(1)).executes(ctx -> {
@@ -260,6 +284,36 @@ public final class Commands {
 		cfg.homeSet = true;
 		cfg.save();
 		say(ctx, "home saved: " + (int) cfg.homeX + " " + (int) cfg.homeY + " " + (int) cfg.homeZ + " in " + cfg.homeDimension);
+	}
+
+	private static void anvilSpotAdd(CommandContext<FabricClientCommandSource> ctx) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.player == null || client.world == null) {
+			say(ctx, "not in a world");
+			return;
+		}
+		if (!(client.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+			say(ctx, "look at an anvil, or at the block face where an anvil should go");
+			return;
+		}
+		BlockPos pos = hit.getBlockPos();
+		if (!client.world.getBlockState(pos).isIn(net.minecraft.registry.tag.BlockTags.ANVIL)) pos = pos.offset(hit.getSide());
+		Config cfg = Config.get();
+		String dim = client.world.getRegistryKey().getValue().toString();
+		for (Config.Loc l : cfg.anvilSpots) {
+			if ((int) l.x == pos.getX() && (int) l.y == pos.getY() && (int) l.z == pos.getZ() && l.dim.equals(dim)) {
+				say(ctx, "this spot is already saved");
+				return;
+			}
+		}
+		Config.Loc loc = new Config.Loc();
+		loc.x = pos.getX();
+		loc.y = pos.getY();
+		loc.z = pos.getZ();
+		loc.dim = dim;
+		cfg.anvilSpots.add(loc);
+		cfg.save();
+		say(ctx, "anvil spot " + cfg.anvilSpots.size() + " saved at " + pos.getX() + " " + pos.getY() + " " + pos.getZ());
 	}
 
 	private static void setLever(CommandContext<FabricClientCommandSource> ctx) {

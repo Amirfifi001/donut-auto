@@ -82,6 +82,9 @@ public class Config {
 	public int homeMaxAttempts = 3;
 	public int settleSecondsAfterJoin = 5;
 
+	// ---- anvil spots (AnvilPlaceTask): the block spaces where an anvil should stand ----
+	public List<Loc> anvilSpots = new ArrayList<>();
+
 	// ---- XP shower (XpShowerTask) ----
 	/** The shower lever (/donutauto lever set while looking at it). */
 	public Loc lever;
@@ -149,6 +152,7 @@ public class Config {
 		if (c.friends == null) c.friends = new ArrayList<>();
 		if (c.alertWords == null) c.alertWords = new ArrayList<>();
 		if (c.jobs == null) c.jobs = new ArrayList<>();
+		if (c.anvilSpots == null) c.anvilSpots = new ArrayList<>();
 		instance = c;
 		c.save(); // writes any new fields with their defaults
 	}

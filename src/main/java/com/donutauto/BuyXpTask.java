@@ -136,7 +136,8 @@ public class BuyXpTask implements Task {
 			}
 			case WAIT_DELIVERY -> {
 				DonutAutoClient.TASKS.markProgress();
-				if (Gui.screen(client) != null) closeAll(client);
+				// only the Orders menus are ours; never close the owner's own menus (ender chest, crafting table...)
+				if (Gui.screen(client) != null && Gui.titleContains(client, "order")) closeAll(client);
 				if (DonutAutoClient.CHAT.poll(COMPLETE) != null || bottlesIn(p) - startBottles >= bottles) {
 					enter(S.VERIFY);
 				} else if (System.currentTimeMillis() > deadlineMs) {

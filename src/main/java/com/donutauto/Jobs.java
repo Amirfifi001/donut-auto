@@ -11,6 +11,7 @@ import java.util.Locale;
  *   anvil <helmet|chestplate|leggings|boots> <count>
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
+ *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
  *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
  * A bad line means nothing starts: the first error is returned.
@@ -74,6 +75,10 @@ public final class Jobs {
 						if (lvl < 1 || lvl > 100) return err(where + "level must be 1..100");
 						tasks.add(new WalkTask(w[1]));
 						tasks.add(new XpShowerTask(lvl));
+					}
+					case "anvilplace" -> {
+						if (w.length != 1) return err(where + "usage: anvilplace");
+						tasks.add(new AnvilPlaceTask());
 					}
 					case "sellah" -> {
 						if (w.length != 3) return err(where + "usage: sellah <count> <price, like 2m>");
