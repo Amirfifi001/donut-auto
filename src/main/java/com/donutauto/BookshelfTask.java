@@ -18,7 +18,7 @@ import net.minecraft.util.math.Vec3d;
  * block in front of you. Needs an axe and bookshelves in the inventory (buy them with buystack bookshelf bookshelf 1 3m).
  */
 public class BookshelfTask implements Task {
-	private enum S { PICK_SHELF, WAIT_SHELF, PLACE, WAIT_PLACED, PICK_AXE, WAIT_AXE, BREAK, WAIT_DROP }
+	private enum S { PICK_SHELF, WAIT_SHELF, PLACE, WAIT_PLACED, PICK_AXE, WAIT_AXE, BREAK, WAIT_DROP, RETURN }
 
 	private final int count;
 	private final Guard guard = new Guard(600, 0);
@@ -30,6 +30,18 @@ public class BookshelfTask implements Task {
 	private int booksBefore;
 	private int shelvesBefore;
 	private boolean started;
+	private final Walker walker = new Walker();
+	private boolean walking;
+	private Vec3d startPos;
+
+	/** After 10 ticks without books, walk onto the spot where the drop landed. */
+	private boolean walkDrop() {
+		if (!walking) {
+			walking = true;
+			walker.start(Vec3d.ofCenter(target), 0.6, 100);
+		}
+		return true;
+	}
 
 	public BookshelfTask(int count) {
 		this.count = count;
@@ -63,6 +75,7 @@ public class BookshelfTask implements Task {
 	@Override
 	public void onStop(MinecraftClient client) {
 		client.options.attackKey.setPressed(false);
+		walker.release(client);
 	}
 
 	@Override
@@ -76,8 +89,9 @@ public class BookshelfTask implements Task {
 		if (guard.timedOut()) return fail(client, "timeout (" + s + ")");
 		if (!started) {
 			started = true;
+			startPos = p.getPos();
 			face = p.getHorizontalFacing();
-			target = p.getBlockPos().offset(face);
+			target = BlockPos.ofFloored(p.getX() + face.getOffsetX() * 1.5, p.getY(), p.getZ() + face.getOffsetZ() * 1.5); // fully outside the player hitbox
 			if (Inv.firstSlot(p, st -> st.isOf(Items.BOOKSHELF)) < 0) return fail(client, "no bookshelf in the inventory");
 			if (Inv.firstSlot(p, BookshelfTask::isAxe) < 0) return fail(client, "no axe in the inventory");
 			if (client.world.getBlockState(target.down()).isAir()) return fail(client, "nothing solid in front of you at floor level");
@@ -145,15 +159,31 @@ public class BookshelfTask implements Task {
 				}
 				if (wait > 300) return fail(client, "the bookshelf did not break");
 			}
+			case RETURN -> {
+				Walker.Result rr = walker.tick(client);
+				if (rr == Walker.Result.RUNNING) return false;
+				walker.release(client);
+				s = S.PICK_SHELF;
+			}
 			case WAIT_DROP -> {
 				if (Inv.count(p, Items.BOOK) > booksBefore) {
 					done++;
 					DonutAutoClient.TASKS.markProgress();
 					guard.reset();
-					s = S.PICK_SHELF;
+					if (walking) {
+						walking = false;
+						walker.release(client);
+						walker.start(startPos, 0.35, 100); // walk back to where we started, so the next shelf has room
+						s = S.RETURN;
+					} else {
+						s = S.PICK_SHELF;
+					}
 				} else if (Inv.count(p, Items.BOOKSHELF) > shelvesBefore) {
 					return fail(client, "the bookshelf dropped itself: this axe has Silk Touch. Use an axe without it");
-				} else if (++wait > 60) {
+				} else if (wait >= 10 && walkDrop()) {
+					Walker.Result wr = walker.tick(client);
+					wait++;
+				} else if (++wait > 120) {
 					return fail(client, "no books arrived (inventory full, the server cancelled the break, or the drop landed out of reach)");
 				}
 			}

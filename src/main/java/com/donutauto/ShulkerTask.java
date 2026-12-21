@@ -142,7 +142,7 @@ public class ShulkerTask implements Task {
 				// none standing: put one on a free floor block next to the player
 				BlockPos feet = p.getBlockPos();
 				for (Direction dir : Direction.Type.HORIZONTAL) {
-					BlockPos t = feet.offset(dir);
+					BlockPos t = BlockPos.ofFloored(p.getX() + dir.getOffsetX() * 1.5, p.getY(), p.getZ() + dir.getOffsetZ() * 1.5);
 					if (client.world.getBlockState(t).isAir() && client.world.getBlockState(t.up()).isAir()
 						&& client.world.getBlockState(t.down()).isSolidBlock(client.world, t.down())) {
 						target = t;
