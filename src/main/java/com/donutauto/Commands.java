@@ -28,6 +28,8 @@ import java.util.Map;
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
  *            buyanvil [stacks]     (buy the cheapest full stack of anvils on the AH)
+ *            fillshulker           (all enchanted books into the nearest shulker box)
+ *            craftemerald          (emerald blocks -> emeralds)
  *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
  *            anvilplace            (fill every empty saved anvil spot from the inventory)
  *            lever set             (look at the XP shower lever, then run this)
@@ -155,6 +157,14 @@ public final class Commands {
 						}
 						return 1;
 					})))
+				.then(ClientCommandManager.literal("fillshulker").executes(ctx -> {
+					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new FillShulkerTask())) return startRejected(ctx);
+					return 1;
+				}))
+				.then(ClientCommandManager.literal("craftemerald").executes(ctx -> {
+					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new CraftEmeraldTask())) return startRejected(ctx);
+					return 1;
+				}))
 				.then(ClientCommandManager.literal("anvilspot")
 					.then(ClientCommandManager.literal("add").executes(ctx -> {
 						anvilSpotAdd(ctx);

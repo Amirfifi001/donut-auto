@@ -197,14 +197,16 @@ public class BuyAnvilTask implements Task {
 				bestItem = st.getName().getString();
 			}
 		}
+		// The list is sorted by price (lowest first), so the first page that has a full stack has the cheapest one:
+		// buy it right here. Only go to the next page when this page has no full stack.
 		ItemStack next = h.getSlot(SLOT_NEXT).getStack();
-		if (next.isOf(Items.ARROW) && page < MAX_PAGES) {
+		if (bestSlot < 0 && next.isOf(Items.ARROW) && page < MAX_PAGES) {
 			if (!Gui.click(client, h.syncId, SLOT_NEXT, 0, SlotActionType.PICKUP)) return false;
 			actedKey = key;
 			guard.reset();
 			return false;
 		}
-		// last page reached
+		// a stack was found on this page, or there are no more pages
 		if (bestSlot < 0) return fail(client, "no full stack of " + stackSize() + " anvils was found on the auction house");
 		if (bestPrice > cap) {
 			return fail(client, "the cheapest stack costs " + PriceParser.format(bestPrice) + ", above maxAnvilStackPrice " + PriceParser.format(cap));

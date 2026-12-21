@@ -12,6 +12,8 @@ import java.util.Locale;
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
  *   buyanvil <stacks>                      (buy the cheapest full stack of anvils on the AH, stacks times)
+ *   fillshulker                            (move all enchanted books into the nearest shulker box)
+ *   craftemerald                           (emerald blocks -> emeralds, 2x2 grid)
  *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
  *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
@@ -83,6 +85,8 @@ public final class Jobs {
 						if (n < 1 || n > 9) return err(where + "stacks must be 1..9");
 						tasks.add(new BuyAnvilTask(n));
 					}
+					case "fillshulker" -> tasks.add(new FillShulkerTask());
+					case "craftemerald" -> tasks.add(new CraftEmeraldTask());
 					case "anvilplace" -> {
 						if (w.length != 1) return err(where + "usage: anvilplace");
 						tasks.add(new AnvilPlaceTask());
