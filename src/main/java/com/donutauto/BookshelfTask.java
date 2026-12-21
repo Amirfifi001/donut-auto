@@ -1,0 +1,150 @@
+package com.donutauto;
+
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.tag.ItemTags;
+import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+
+/**
+ * Turns bookshelves from the inventory into empty books: place one on the floor in front of the player,
+ * break it with an axe (an axe, not silk touch, so it drops 3 books), repeat. Stand on solid ground with one free
+ * block in front of you. Needs an axe and bookshelves in the inventory (buy them with buystack bookshelf bookshelf 1 3m).
+ */
+public class BookshelfTask implements Task {
+	private enum S { PICK_SHELF, WAIT_SHELF, PLACE, WAIT_PLACED, PICK_AXE, WAIT_AXE, BREAK, WAIT_DROP }
+
+	private final int count;
+	private final Guard guard = new Guard(600, 0);
+	private S s = S.PICK_SHELF;
+	private BlockPos target;
+	private Direction face;
+	private int done;
+	private int wait;
+	private int booksBefore;
+	private boolean started;
+
+	public BookshelfTask(int count) {
+		this.count = count;
+	}
+
+	@Override
+	public String name() {
+		return "bookshelves to books";
+	}
+
+	private boolean fail(MinecraftClient client, String why) {
+		DonutAutoClient.TASKS.stop(client, name() + ": " + why);
+		return false;
+	}
+
+	private static boolean isAxe(ItemStack st) {
+		return st.isIn(ItemTags.AXES);
+	}
+
+	/** Puts the first matching inventory stack into the hand. Returns false when there is none. */
+	private static boolean hold(MinecraftClient client, ClientPlayerEntity p, java.util.function.Predicate<ItemStack> test) {
+		int idx = Inv.firstSlot(p, test);
+		if (idx < 0) return false;
+		int hand = p.getInventory().selectedSlot;
+		if (idx < 9) p.getInventory().selectedSlot = idx;
+		else client.interactionManager.clickSlot(0, idx, hand, SlotActionType.SWAP, p);
+		return true;
+	}
+
+	@Override
+	public boolean tick(MinecraftClient client) {
+		ClientPlayerEntity p = client.player;
+		if (p == null || client.world == null || client.interactionManager == null) return fail(client, "no world");
+		if (Gui.screen(client) != null) {
+			p.closeHandledScreen();
+			return false;
+		}
+		if (guard.timedOut()) return fail(client, "timeout (" + s + ")");
+		if (!started) {
+			started = true;
+			face = p.getHorizontalFacing();
+			target = p.getBlockPos().offset(face);
+			if (Inv.firstSlot(p, st -> st.isOf(Items.BOOKSHELF)) < 0) return fail(client, "no bookshelf in the inventory");
+			if (Inv.firstSlot(p, BookshelfTask::isAxe) < 0) return fail(client, "no axe in the inventory");
+			if (client.world.getBlockState(target.down()).isAir()) return fail(client, "nothing solid in front of you at floor level");
+			if (!client.world.getBlockState(target).isAir()) return fail(client, "the block in front of you is not free");
+		}
+		Aim.at(p, Vec3d.ofCenter(target));
+
+		switch (s) {
+			case PICK_SHELF -> {
+				if (done >= count) {
+					Alerts.notifyUser(name() + ": done, " + done + " bookshelves broken");
+					return true;
+				}
+				if (!hold(client, p, st -> st.isOf(Items.BOOKSHELF))) {
+					Alerts.notifyUser(name() + ": no more bookshelves, " + done + " broken");
+					return true;
+				}
+				wait = 0;
+				s = S.WAIT_SHELF;
+			}
+			case WAIT_SHELF -> {
+				if (++wait < 6) return false;
+				if (!p.getMainHandStack().isOf(Items.BOOKSHELF)) return fail(client, "could not hold a bookshelf");
+				s = S.PLACE;
+			}
+			case PLACE -> {
+				BlockPos below = target.down();
+				Vec3d hit = Vec3d.ofCenter(below).add(0, 0.5, 0);
+				client.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, below, false));
+				p.swingHand(Hand.MAIN_HAND);
+				wait = 0;
+				s = S.WAIT_PLACED;
+			}
+			case WAIT_PLACED -> {
+				if (client.world.getBlockState(target).isOf(net.minecraft.block.Blocks.BOOKSHELF)) {
+					s = S.PICK_AXE;
+				} else if (++wait > 30) {
+					return fail(client, "the bookshelf was not placed");
+				}
+			}
+			case PICK_AXE -> {
+				if (!hold(client, p, BookshelfTask::isAxe)) return fail(client, "no axe in the inventory");
+				wait = 0;
+				s = S.WAIT_AXE;
+			}
+			case WAIT_AXE -> {
+				if (++wait < 6) return false;
+				if (!isAxe(p.getMainHandStack())) return fail(client, "could not hold the axe");
+				booksBefore = Inv.count(p, Items.BOOK);
+				wait = 0;
+				client.interactionManager.attackBlock(target, Direction.UP);
+				s = S.BREAK;
+			}
+			case BREAK -> {
+				if (client.world.getBlockState(target).isAir()) {
+					wait = 0;
+					s = S.WAIT_DROP;
+					return false;
+				}
+				client.interactionManager.updateBlockBreakingProgress(target, Direction.UP);
+				p.swingHand(Hand.MAIN_HAND);
+				if (++wait > 200) return fail(client, "the bookshelf did not break");
+			}
+			case WAIT_DROP -> {
+				if (Inv.count(p, Items.BOOK) > booksBefore) {
+					done++;
+					DonutAutoClient.TASKS.markProgress();
+					guard.reset();
+					s = S.PICK_SHELF;
+				} else if (++wait > 60) {
+					return fail(client, "no books arrived (inventory full, or the drop landed out of reach)");
+				}
+			}
+		}
+		return false;
+	}
+}

@@ -15,6 +15,7 @@ import java.util.Locale;
  *   buystack <term> <itemId> <stacks> <maxPrice>   (cheapest full 64-stack on the AH, e.g. buystack emerald_block emerald_block 1 3m)
  *   fillshulker                            (move all enchanted books into the nearest shulker box)
  *   craftemerald                           (emerald blocks -> emeralds, 2x2 grid)
+ *   bookshelf <count>                      (place + break bookshelves with an axe -> empty books)
  *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
  *   sellah <count> <price>                 (hold a shulker box and run /ah sell <price>, count times)
  *   wait <seconds>
@@ -93,6 +94,12 @@ public final class Jobs {
 						if (n < 1 || n > 9 || cap < 1) return err(where + "stacks 1..9 and a price like 3m");
 						tasks.add(new BuyStackTask(w[1], w[2], n, cap));
 					}
+					case "bookshelf" -> {
+						if (w.length != 2) return err(where + "usage: bookshelf <count>");
+						int n = Integer.parseInt(w[1]);
+						if (n < 1 || n > 256) return err(where + "count must be 1..256");
+						tasks.add(new BookshelfTask(n));
+					}
 					case "fillshulker" -> tasks.add(new FillShulkerTask());
 					case "craftemerald" -> tasks.add(new CraftEmeraldTask());
 					case "anvilplace" -> {
@@ -107,7 +114,7 @@ public final class Jobs {
 						tasks.add(new SellAhTask(n, w[2].toLowerCase(Locale.ROOT)));
 					}
 					default -> {
-						return err(where + "unknown step (XP shower and shulker packing are not built yet)");
+						return err(where + "unknown step");
 					}
 				}
 			} catch (NumberFormatException e) {

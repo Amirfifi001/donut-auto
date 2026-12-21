@@ -32,6 +32,9 @@ public class AnvilPlaceTask implements Task {
 	private int wait;
 	private int tries;
 	private int placed;
+	private boolean walked;
+	private WalkTask walk;
+	private int skipped;
 
 	@Override
 	public String name() {
@@ -55,6 +58,15 @@ public class AnvilPlaceTask implements Task {
 			p.closeHandledScreen();
 			return false;
 		}
+		// stand position: if "anvilstand" is saved (/donutauto loc set anvilstand), go there first
+		Config.Loc stand = Config.get().locations.get("anvilstand");
+		if (stand != null && !walked) {
+			if (p.getPos().squaredDistanceTo(stand.x, stand.y, stand.z) > 2.25 && p.getWorld().getRegistryKey().getValue().toString().equals(stand.dim)) {
+				if (walk == null) walk = new WalkTask("anvilstand");
+				if (!walk.tick(client)) return false;
+			}
+			walked = true;
+		}
 		if (!scanned) {
 			scanned = true;
 			Config cfg = Config.get();
@@ -69,12 +81,14 @@ public class AnvilPlaceTask implements Task {
 				Alerts.notifyUser(name() + ": all anvil spots are filled");
 				return true;
 			}
+			// stacked anvils: always fill the lowest spot first, so the one above has something to sit on
+			missing.sort(java.util.Comparator.comparingInt(BlockPos::getY));
 		}
 
 		switch (s) {
 			case PICK -> {
 				if (missing.isEmpty()) {
-					Alerts.notifyUser(name() + ": done, placed " + placed);
+					Alerts.notifyUser(name() + ": done, placed " + placed + (skipped > 0 ? ", " + skipped + " spots out of reach (stand closer and run again)" : ""));
 					return true;
 				}
 				current = missing.get(0);
@@ -87,7 +101,9 @@ public class AnvilPlaceTask implements Task {
 					return fail(client, "nothing under spot " + current.toShortString() + " to place the anvil on");
 				}
 				if (p.getEyePos().distanceTo(Vec3d.ofCenter(current)) > 4.5) {
-					return fail(client, "spot " + current.toShortString() + " is too far; stand closer");
+					skipped++;
+					missing.remove(0);
+					return false;
 				}
 				int hand = p.getInventory().selectedSlot;
 				if (idx < 9) p.getInventory().selectedSlot = idx;
@@ -99,6 +115,7 @@ public class AnvilPlaceTask implements Task {
 				if (++wait < 6) return false;
 				if (!isAnvilItem(p.getMainHandStack())) return fail(client, "could not get an anvil into the hand");
 				BlockPos below = current.down();
+				Aim.at(p, Vec3d.ofCenter(below).add(0, 0.5, 0));
 				Vec3d hit = Vec3d.ofCenter(below).add(0, 0.5, 0);
 				client.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(hit, Direction.UP, below, false));
 				p.swingHand(Hand.MAIN_HAND);

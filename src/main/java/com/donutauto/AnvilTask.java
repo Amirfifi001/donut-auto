@@ -38,6 +38,8 @@ public class AnvilTask implements Task {
 	private int wait;
 	private int tries;
 	private BlockPos anvil;
+	private Task refill;
+	private int refills;
 
 	public AnvilTask(String kind, int target) {
 		this.kind = kind;
@@ -177,7 +179,23 @@ public class AnvilTask implements Task {
 							}
 						}
 					}
-					if (anvil == null) return fail(client, "no anvil within 4 blocks");
+					if (anvil == null) {
+						// every anvil is gone: refill the saved spots (bottom floor first); buy a stack on the AH if none is left
+						if (Config.get().anvilSpots.isEmpty()) return fail(client, "no anvil within 4 blocks (and no saved anvil spots to refill)");
+						if (refill == null) {
+							refill = Inv.firstSlot(p, AnvilPlaceTask::isAnvilItem) >= 0 ? new AnvilPlaceTask() : new BuyAnvilTask(1);
+							Alerts.notifyUser(name() + ": no anvil left, " + (refill instanceof BuyAnvilTask ? "buying a stack" : "placing anvils"));
+						}
+						if (refill.tick(client)) {
+							refill = refill instanceof BuyAnvilTask ? new AnvilPlaceTask() : null;
+							if (refill == null) {
+								anvil = null;
+								if (++refills > 3) return fail(client, "refilled 3 times and still no anvil nearby");
+							}
+						}
+						guard.reset();
+						return false;
+					}
 				}
 				Vec3d face = Vec3d.ofCenter(anvil).add(0, 0.5, 0);
 				if (p.getEyePos().squaredDistanceTo(face) > 20.0) return fail(client, "the anvil is too far");

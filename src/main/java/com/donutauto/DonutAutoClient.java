@@ -44,6 +44,7 @@ public class DonutAutoClient implements ClientModInitializer {
 			"key.donutauto.panic", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.donutauto"));
 
 		Commands.register();
+		AnvilRecorder.init();
 		CHAT.init();
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -56,6 +57,7 @@ public class DonutAutoClient implements ClientModInitializer {
 				}
 			}
 
+			AnvilRecorder.tick(client);
 			GUIWATCH.tick(client);
 			boolean controlsEnabled = !TASKS.isHalted() && client.isWindowFocused();
 			RECONNECT.tick(client, controlsEnabled);

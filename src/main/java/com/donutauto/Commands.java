@@ -31,7 +31,7 @@ import java.util.Map;
  *            buystack <term> <itemId> <stacks> <maxPrice>  (cheapest full stack on the AH; term "emerald_block" = /ah emerald block)
  *            fillshulker           (all enchanted books into the nearest shulker box)
  *            craftemerald          (emerald blocks -> emeralds)
- *            anvilspot scan        (save every anvil within 4 blocks as a spot, one command for all)
+ *            anvilspot scan [radius]  (save every anvil within the radius, default 4, max 10)
  *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
  *            anvilplace            (fill every empty saved anvil spot from the inventory)
  *            lever set             (look at the XP shower lever, then run this)
@@ -180,6 +180,11 @@ public final class Commands {
 					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new FillShulkerTask())) return startRejected(ctx);
 					return 1;
 				}))
+				.then(ClientCommandManager.literal("bookshelf")
+					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 256)).executes(ctx -> {
+						if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new BookshelfTask(IntegerArgumentType.getInteger(ctx, "count")))) return startRejected(ctx);
+						return 1;
+					})))
 				.then(ClientCommandManager.literal("craftemerald").executes(ctx -> {
 					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new CraftEmeraldTask())) return startRejected(ctx);
 					return 1;
@@ -189,10 +194,24 @@ public final class Commands {
 						anvilSpotAdd(ctx);
 						return 1;
 					}))
+					.then(ClientCommandManager.literal("record")
+						.then(ClientCommandManager.literal("on").executes(ctx -> {
+							AnvilRecorder.on = true;
+							say(ctx, "record mode ON: every anvil you place is saved where it lands");
+							return 1;
+						}))
+						.then(ClientCommandManager.literal("off").executes(ctx -> {
+							AnvilRecorder.on = false;
+							say(ctx, "record mode OFF, " + Config.get().anvilSpots.size() + " spots saved");
+							return 1;
+						})))
 					.then(ClientCommandManager.literal("scan").executes(ctx -> {
-						anvilSpotScan(ctx);
+						anvilSpotScan(ctx, 4);
 						return 1;
-					}))
+					}).then(ClientCommandManager.argument("radius", IntegerArgumentType.integer(1, 30)).executes(ctx -> {
+						anvilSpotScan(ctx, IntegerArgumentType.getInteger(ctx, "radius"));
+						return 1;
+					})))
 					.then(ClientCommandManager.literal("clear").executes(ctx -> {
 						Config cfg = Config.get();
 						cfg.anvilSpots.clear();
@@ -332,7 +351,7 @@ public final class Commands {
 	}
 
 	/** Saves every anvil that stands within 4 blocks of the player as an anvil spot (stand among your anvils and run it once). */
-	private static void anvilSpotScan(CommandContext<FabricClientCommandSource> ctx) {
+	private static void anvilSpotScan(CommandContext<FabricClientCommandSource> ctx, int radius) {
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client.player == null || client.world == null) {
 			say(ctx, "not in a world");
@@ -342,9 +361,9 @@ public final class Commands {
 		String dim = client.world.getRegistryKey().getValue().toString();
 		BlockPos base = client.player.getBlockPos();
 		int added = 0;
-		for (int dx = -4; dx <= 4; dx++) {
-			for (int dy = -3; dy <= 3; dy++) {
-				for (int dz = -4; dz <= 4; dz++) {
+		for (int dx = -radius; dx <= radius; dx++) {
+			for (int dy = -radius; dy <= radius; dy++) {
+				for (int dz = -radius; dz <= radius; dz++) {
 					BlockPos pos = base.add(dx, dy, dz);
 					if (!client.world.getBlockState(pos).isIn(net.minecraft.registry.tag.BlockTags.ANVIL)) continue;
 					boolean known = false;
