@@ -31,6 +31,7 @@ import java.util.Map;
  *            buystack <term> <itemId> <stacks> <maxPrice>  (cheapest full stack on the AH; term "emerald_block" = /ah emerald block)
  *            fillshulker           (all enchanted books into the nearest shulker box)
  *            craftemerald          (emerald blocks -> emeralds)
+ *            anvilspot scan        (save every anvil within 4 blocks as a spot, one command for all)
  *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
  *            anvilplace            (fill every empty saved anvil spot from the inventory)
  *            lever set             (look at the XP shower lever, then run this)
@@ -188,6 +189,10 @@ public final class Commands {
 						anvilSpotAdd(ctx);
 						return 1;
 					}))
+					.then(ClientCommandManager.literal("scan").executes(ctx -> {
+						anvilSpotScan(ctx);
+						return 1;
+					}))
 					.then(ClientCommandManager.literal("clear").executes(ctx -> {
 						Config cfg = Config.get();
 						cfg.anvilSpots.clear();
@@ -324,6 +329,41 @@ public final class Commands {
 		cfg.homeSet = true;
 		cfg.save();
 		say(ctx, "home saved: " + (int) cfg.homeX + " " + (int) cfg.homeY + " " + (int) cfg.homeZ + " in " + cfg.homeDimension);
+	}
+
+	/** Saves every anvil that stands within 4 blocks of the player as an anvil spot (stand among your anvils and run it once). */
+	private static void anvilSpotScan(CommandContext<FabricClientCommandSource> ctx) {
+		MinecraftClient client = MinecraftClient.getInstance();
+		if (client.player == null || client.world == null) {
+			say(ctx, "not in a world");
+			return;
+		}
+		Config cfg = Config.get();
+		String dim = client.world.getRegistryKey().getValue().toString();
+		BlockPos base = client.player.getBlockPos();
+		int added = 0;
+		for (int dx = -4; dx <= 4; dx++) {
+			for (int dy = -3; dy <= 3; dy++) {
+				for (int dz = -4; dz <= 4; dz++) {
+					BlockPos pos = base.add(dx, dy, dz);
+					if (!client.world.getBlockState(pos).isIn(net.minecraft.registry.tag.BlockTags.ANVIL)) continue;
+					boolean known = false;
+					for (Config.Loc l : cfg.anvilSpots) {
+						if ((int) l.x == pos.getX() && (int) l.y == pos.getY() && (int) l.z == pos.getZ() && l.dim.equals(dim)) known = true;
+					}
+					if (known) continue;
+					Config.Loc loc = new Config.Loc();
+					loc.x = pos.getX();
+					loc.y = pos.getY();
+					loc.z = pos.getZ();
+					loc.dim = dim;
+					cfg.anvilSpots.add(loc);
+					added++;
+				}
+			}
+		}
+		cfg.save();
+		say(ctx, added + " anvil spots added, " + cfg.anvilSpots.size() + " in total");
 	}
 
 	private static void anvilSpotAdd(CommandContext<FabricClientCommandSource> ctx) {
