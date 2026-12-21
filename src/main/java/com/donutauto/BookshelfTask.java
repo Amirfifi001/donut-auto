@@ -28,6 +28,7 @@ public class BookshelfTask implements Task {
 	private int done;
 	private int wait;
 	private int booksBefore;
+	private int shelvesBefore;
 	private boolean started;
 
 	public BookshelfTask(int count) {
@@ -40,6 +41,7 @@ public class BookshelfTask implements Task {
 	}
 
 	private boolean fail(MinecraftClient client, String why) {
+		client.options.attackKey.setPressed(false);
 		DonutAutoClient.TASKS.stop(client, name() + ": " + why);
 		return false;
 	}
@@ -56,6 +58,11 @@ public class BookshelfTask implements Task {
 		if (idx < 9) p.getInventory().selectedSlot = idx;
 		else client.interactionManager.clickSlot(0, idx, hand, SlotActionType.SWAP, p);
 		return true;
+	}
+
+	@Override
+	public void onStop(MinecraftClient client) {
+		client.options.attackKey.setPressed(false);
 	}
 
 	@Override
@@ -120,19 +127,23 @@ public class BookshelfTask implements Task {
 				if (++wait < 6) return false;
 				if (!isAxe(p.getMainHandStack())) return fail(client, "could not hold the axe");
 				booksBefore = Inv.count(p, Items.BOOK);
+				shelvesBefore = Inv.count(p, Items.BOOKSHELF);
 				wait = 0;
-				client.interactionManager.attackBlock(target, Direction.UP);
 				s = S.BREAK;
 			}
 			case BREAK -> {
 				if (client.world.getBlockState(target).isAir()) {
+					client.options.attackKey.setPressed(false);
 					wait = 0;
 					s = S.WAIT_DROP;
 					return false;
 				}
-				client.interactionManager.updateBlockBreakingProgress(target, Direction.UP);
-				p.swingHand(Hand.MAIN_HAND);
-				if (++wait > 200) return fail(client, "the bookshelf did not break");
+				// hold the real attack key, exactly like a player does
+				client.options.attackKey.setPressed(true);
+				if (++wait == 10 && !(client.crosshairTarget instanceof BlockHitResult bhr && bhr.getBlockPos().equals(target))) {
+					return fail(client, "the crosshair is not on the bookshelf, so the break cannot start");
+				}
+				if (wait > 300) return fail(client, "the bookshelf did not break");
 			}
 			case WAIT_DROP -> {
 				if (Inv.count(p, Items.BOOK) > booksBefore) {
@@ -140,8 +151,10 @@ public class BookshelfTask implements Task {
 					DonutAutoClient.TASKS.markProgress();
 					guard.reset();
 					s = S.PICK_SHELF;
+				} else if (Inv.count(p, Items.BOOKSHELF) > shelvesBefore) {
+					return fail(client, "the bookshelf dropped itself: this axe has Silk Touch. Use an axe without it");
 				} else if (++wait > 60) {
-					return fail(client, "no books arrived (inventory full, or the drop landed out of reach)");
+					return fail(client, "no books arrived (inventory full, the server cancelled the break, or the drop landed out of reach)");
 				}
 			}
 		}

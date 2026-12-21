@@ -60,7 +60,13 @@ public class ShulkerTask implements Task {
 		return mode.name().toLowerCase(Locale.ROOT) + " shulker " + color;
 	}
 
+	@Override
+	public void onStop(MinecraftClient client) {
+		client.options.attackKey.setPressed(false);
+	}
+
 	private boolean fail(MinecraftClient client, String why) {
+		client.options.attackKey.setPressed(false);
 		DonutAutoClient.TASKS.stop(client, name() + ": " + why);
 		return false;
 	}
@@ -162,7 +168,6 @@ public class ShulkerTask implements Task {
 				if (++wait < 6) return false;
 				s = mode == Mode.PLACE ? S.PLACE : S.BREAK;
 				wait = 0;
-				if (mode == Mode.PICK) client.interactionManager.attackBlock(target, Direction.UP);
 			}
 			case PLACE -> {
 				BlockPos below = target.down();
@@ -181,13 +186,16 @@ public class ShulkerTask implements Task {
 				BlockState st = client.world.getBlockState(target);
 				Aim.at(p, Vec3d.ofCenter(target));
 				if (st.isAir()) {
+					client.options.attackKey.setPressed(false);
 					wait = 0;
 					s = S.WAIT_DROP;
 					return false;
 				}
-				client.interactionManager.updateBlockBreakingProgress(target, Direction.UP);
-				p.swingHand(Hand.MAIN_HAND);
-				if (++wait > 200) return fail(client, "the box did not break");
+				client.options.attackKey.setPressed(true);
+				if (++wait == 10 && !(client.crosshairTarget instanceof BlockHitResult bhr && bhr.getBlockPos().equals(target))) {
+					return fail(client, "the crosshair is not on the box, so the break cannot start");
+				}
+				if (wait > 300) return fail(client, "the box did not break");
 			}
 			case WAIT_DROP -> {
 				if (boxItems(p) > before) return true;
