@@ -80,7 +80,7 @@ public class BuyAnvilTask implements Task {
 	private static boolean kindAllowed(ItemStack st) {
 		Identifier id = Registries.ITEM.getId(st.getItem());
 		for (String k : Config.get().anvilKinds) {
-			if (k.equalsIgnoreCase(id.getPath())) return true;
+			if (k != null && k.equalsIgnoreCase(id.getPath())) return true;
 		}
 		return false;
 	}
@@ -163,6 +163,7 @@ public class BuyAnvilTask implements Task {
 		ScreenHandler h = hs.getScreenHandler();
 		if (h.syncId == 0 || h != p.currentScreenHandler) return false;
 		String title = hs.getTitle().getString();
+		if (title.isBlank()) return false; // the title can be empty for a moment while the menu loads
 		Matcher m = PAGE.matcher(title);
 		if (!title.toLowerCase(Locale.ROOT).startsWith("auction") || !m.find()) {
 			return fail(client, "unexpected menu: " + title);

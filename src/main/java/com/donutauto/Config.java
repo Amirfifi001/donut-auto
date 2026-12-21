@@ -161,6 +161,8 @@ public class Config {
 		if (c.alertWords == null) c.alertWords = new ArrayList<>();
 		if (c.jobs == null) c.jobs = new ArrayList<>();
 		if (c.anvilSpots == null) c.anvilSpots = new ArrayList<>();
+		if (c.anvilKinds == null) c.anvilKinds = new ArrayList<>(List.of("anvil", "chipped_anvil"));
+		c.anvilKinds.removeIf(k -> k == null || k.isBlank());
 		instance = c;
 		c.save(); // writes any new fields with their defaults
 	}
