@@ -87,8 +87,8 @@ public class Config {
 	public int anvilStackSize = 64;
 	/** Refuse a stack that costs more than this (the lore price is rounded by the server). */
 	public long maxAnvilStackPrice = 5_000_000;
-	/** Item ids (without "minecraft:") that may be bought. Damaged anvils break soonest: remove "damaged_anvil" to skip them. */
-	public List<String> anvilKinds = new ArrayList<>(List.of("anvil", "chipped_anvil", "damaged_anvil"));
+	/** Item ids (without "minecraft:") that may be bought. Damaged anvils break soonest, so they are off by default; add "damaged_anvil" to buy them too. */
+	public List<String> anvilKinds = new ArrayList<>(List.of("anvil", "chipped_anvil"));
 
 	// ---- anvil spots (AnvilPlaceTask): the block spaces where an anvil should stand ----
 	public List<Loc> anvilSpots = new ArrayList<>();
