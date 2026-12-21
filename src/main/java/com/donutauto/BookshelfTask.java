@@ -90,12 +90,23 @@ public class BookshelfTask implements Task {
 		if (!started) {
 			started = true;
 			startPos = p.getPos();
-			face = p.getHorizontalFacing();
-			target = BlockPos.ofFloored(p.getX() + face.getOffsetX() * 1.5, p.getY(), p.getZ() + face.getOffsetZ() * 1.5); // fully outside the player hitbox
 			if (Inv.firstSlot(p, BookshelfTask::isAxe) < 0) return fail(client, "no axe in the inventory");
-			if (client.world.getBlockState(target.down()).isAir()) return fail(client, "nothing solid in front of you at floor level");
-			boolean shelfAlready = client.world.getBlockState(target).isOf(net.minecraft.block.Blocks.BOOKSHELF);
-			if (!shelfAlready && !client.world.getBlockState(target).isAir()) return fail(client, "the block in front of you is not free");
+			// try the way you face first, then the other three sides; take the first spot that is free (or already holds a bookshelf)
+			Direction[] order = {p.getHorizontalFacing(), p.getHorizontalFacing().rotateYClockwise(), p.getHorizontalFacing().rotateYCounterclockwise(), p.getHorizontalFacing().getOpposite()};
+			boolean shelfAlready = false;
+			target = null;
+			for (Direction d : order) {
+				BlockPos t = BlockPos.ofFloored(p.getX() + d.getOffsetX() * 1.5, p.getY(), p.getZ() + d.getOffsetZ() * 1.5);
+				boolean shelf = client.world.getBlockState(t).isOf(net.minecraft.block.Blocks.BOOKSHELF);
+				boolean free = client.world.getBlockState(t).isAir() && !client.world.getBlockState(t.down()).isAir();
+				if (shelf || free) {
+					target = t;
+					face = d;
+					shelfAlready = shelf;
+					break;
+				}
+			}
+			if (target == null) return fail(client, "no free floor block on any side of you (move to open ground)");
 			if (shelfAlready) s = S.PICK_AXE; // a bookshelf is already standing there: just break it
 		}
 		Aim.at(p, Vec3d.ofCenter(target));
