@@ -37,6 +37,8 @@ public class Config {
 	public int dangerRadius = 40;
 	public List<String> friends = new ArrayList<>();
 	public boolean leaveOnDamage = true;
+	/** A health drop smaller than this is ignored when no other player is within 64 blocks. */
+	public float minDamageToLeave = 3.0f;
 	/** Leave at once when an end crystal, TNT or TNT minecart is seen within hazardRadius blocks (before any damage). */
 	public boolean leaveOnExplosive = true;
 	public int hazardRadius = 16;

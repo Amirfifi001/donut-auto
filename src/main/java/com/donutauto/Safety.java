@@ -32,12 +32,20 @@ public class Safety {
 		Config cfg = Config.get();
 
 		float hp = p.getHealth();
-		boolean damaged = lastHealth >= 0 && hp < lastHealth;
+		float drop = lastHealth >= 0 ? lastHealth - hp : 0f;
 		lastHealth = hp;
 
-		if (cfg.leaveOnDamage && damaged) {
-			emergencyLeave(client, "took damage (health " + hp + ")");
-			return true;
+		if (cfg.leaveOnDamage && drop > 0f) {
+			// small drops with nobody around (falling anvil, fall damage, health sync noise) are not an attack
+			boolean strangerNear = false;
+			for (PlayerEntity other : w.getPlayers()) {
+				if (other == p || isFriend(cfg, other.getName().getString())) continue;
+				if (p.distanceTo(other) <= 64) strangerNear = true;
+			}
+			if (strangerNear || drop >= cfg.minDamageToLeave) {
+				emergencyLeave(client, "took damage (" + drop + ", health " + hp + ")");
+				return true;
+			}
 		}
 		if (hp <= cfg.minHealth) {
 			emergencyLeave(client, "health too low (" + hp + ")");

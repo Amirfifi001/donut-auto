@@ -13,7 +13,8 @@ import java.util.Locale;
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
  *   buyanvil <stacks>                      (buy the cheapest full stack of anvils on the AH, stacks times)
  *   buystack <term> <itemId> <stacks> <maxPrice>   (cheapest full 64-stack on the AH, e.g. buystack emerald_block emerald_block 1 3m)
- *   fillshulker                            (move all enchanted books into the nearest shulker box)
+ *   fillshulker [color]                    (places the shulker box if none stands nearby, walks to it, moves all enchanted books in)
+ *   placeshulker <color> | pickshulker <color>   (put a box down / break it with a pickaxe and pick it up, contents kept)
  *   craftemerald                           (emerald blocks -> emeralds, 2x2 grid)
  *   bookshelf <count>                      (place + break bookshelves with an axe -> empty books)
  *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
@@ -100,7 +101,16 @@ public final class Jobs {
 						if (n < 1 || n > 256) return err(where + "count must be 1..256");
 						tasks.add(new BookshelfTask(n));
 					}
-					case "fillshulker" -> tasks.add(new FillShulkerTask());
+					case "fillshulker" -> {
+						String col = w.length > 1 ? w[1].toLowerCase(Locale.ROOT) : "any";
+						if (w.length > 2 || !ShulkerTask.validColor(col)) return err(where + "usage: fillshulker [yellow|pink|red|white|plain|any]");
+						if (!col.equals("any")) tasks.add(new ShulkerTask(ShulkerTask.Mode.PLACE, col));
+						tasks.add(new FillShulkerTask(col));
+					}
+					case "placeshulker", "pickshulker" -> {
+						if (w.length != 2 || !ShulkerTask.validColor(w[1])) return err(where + "usage: " + w[0] + " <yellow|pink|red|white|plain|any>");
+						tasks.add(new ShulkerTask(w[0].equalsIgnoreCase("placeshulker") ? ShulkerTask.Mode.PLACE : ShulkerTask.Mode.PICK, w[1]));
+					}
 					case "craftemerald" -> tasks.add(new CraftEmeraldTask());
 					case "anvilplace" -> {
 						if (w.length != 1) return err(where + "usage: anvilplace");

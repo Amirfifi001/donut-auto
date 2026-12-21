@@ -32,6 +32,16 @@ public class FillShulkerTask implements Task {
 	private int cool;
 	private int startBooks = -1;
 
+	private final String color;
+
+	public FillShulkerTask() {
+		this("any");
+	}
+
+	public FillShulkerTask(String color) {
+		this.color = color;
+	}
+
 	@Override
 	public String name() {
 		return "fill the nearest shulker box with enchanted books";
@@ -55,7 +65,7 @@ public class FillShulkerTask implements Task {
 			for (int dy = -3; dy <= 3; dy++) {
 				for (int dz = -4; dz <= 4; dz++) {
 					BlockPos pos = base.add(dx, dy, dz);
-					if (!client.world.getBlockState(pos).isIn(BlockTags.SHULKER_BOXES)) continue;
+					if (!ShulkerTask.matches(color, client.world.getBlockState(pos).getBlock())) continue;
 					double d = p.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos));
 					if (d <= 20.0 && d < bestD) {
 						bestD = d;
@@ -87,7 +97,7 @@ public class FillShulkerTask implements Task {
 					return false;
 				}
 				box = findBox(client, p);
-				if (box == null) return fail(client, "no shulker box within 4 blocks");
+				if (box == null) return fail(client, "no " + color + " shulker box within 4 blocks");
 				Aim.at(p, Vec3d.ofCenter(box));
 				Vec3d face = Vec3d.ofCenter(box).add(0, 0.5, 0);
 				client.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(face, Direction.UP, box, false));
