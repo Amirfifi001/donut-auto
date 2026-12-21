@@ -257,6 +257,7 @@
 
 ## ۱۳. تاریخچه‌ی تغییرات
 
+- **۰.۵.۶:** `BuyStackTask`: همون خرید ارزان‌ترین استک ۶۴تایی از AH ولی برای هر آیتم (مثلاً بلوک زمرد). `/donutauto buystack <term> <itemId> <stacks> <maxPrice>`؛ مثال: `buystack emerald_block emerald_block 1 3m` (زیرخط تو `term` میشه فاصله: `/ah emerald block`). تو `jobs`: `buystack <term> <itemId> <stacks> <maxPrice>`. **فرض‌ها:** لیست AH از ارزون به گرون مرتبه، کلیک روی آگهی بلافاصله می‌خره، و عنوان منو `Auction (Page N)` هست؛ همه از دامپ سندان. نام جستجو برای بلوک زمرد تأیید نشده. **کامپایل نشده.**
 - **۰.۵.۵:** باگ: لاگ نشون داد `BuyAnvilTask` یک بار با «unexpected menu: » (عنوان خالی) می‌ایستاد؛ عنوان منو لحظه‌ای خالیه. حالا صبر می‌کنه. تأیید شد: خرید چند بار موفق بود (Damaged ۱.۲M، بعد Chipped ۱.۷M). صاحب پروژه سندان **Chipped** رو هم نمی‌خواد؛ فقط `anvil` (برای اون، `anvilKinds` تو config باید `["anvil"]` باشه).
 - **۰.۵.۴:** باگ (گزارش صاحب پروژه): با ویرگول اضافه تو `anvilKinds` (`["anvil","chipped_anvil",]`) Gson یک عنصر `null` تو لیست می‌ساخت و `BuyAnvilTask` با NullPointerException می‌افتاد. حالا آیتم‌های null/خالی هنگام خوندن config پاک می‌شن و بررسی هم null-safe شد.
 - **۰.۵.۳:** پیش‌فرض `anvilKinds` حالا فقط `anvil` و `chipped_anvil` هست (سندان آسیب‌دیده زود می‌شکنه؛ صاحب پروژه تست کرد و استک Damaged خریده شد). کسی که config قدیمی داره باید `damaged_anvil` رو دستی از لیست پاک کنه (مقدار پیش‌فرض فایل موجود رو عوض نمی‌کنه).

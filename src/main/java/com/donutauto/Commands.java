@@ -28,6 +28,7 @@ import java.util.Map;
  *            anvil                 (cost plan for the armor recipe)
  *            anvil run <piece> <count>                         (enchant loose armor with the books in the inventory)
  *            buyanvil [stacks]     (buy the cheapest full stack of anvils on the AH)
+ *            buystack <term> <itemId> <stacks> <maxPrice>  (cheapest full stack on the AH; term "emerald_block" = /ah emerald block)
  *            fillshulker           (all enchanted books into the nearest shulker box)
  *            craftemerald          (emerald blocks -> emeralds)
  *            anvilspot add|clear|list (look at where an anvil stands, or at a block face where one should go)
@@ -157,6 +158,23 @@ public final class Commands {
 						}
 						return 1;
 					})))
+				.then(ClientCommandManager.literal("buystack")
+					.then(ClientCommandManager.argument("term", StringArgumentType.word())
+						.then(ClientCommandManager.argument("itemId", StringArgumentType.word())
+							.then(ClientCommandManager.argument("stacks", IntegerArgumentType.integer(1, 9))
+								.then(ClientCommandManager.argument("maxPrice", StringArgumentType.word()).executes(ctx -> {
+									long cap = PriceParser.parse(StringArgumentType.getString(ctx, "maxPrice"));
+									if (cap < 1) {
+										say(ctx, "maxPrice like 3m or 2500000");
+										return 0;
+									}
+									if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new BuyStackTask(
+										StringArgumentType.getString(ctx, "term"), StringArgumentType.getString(ctx, "itemId"),
+										IntegerArgumentType.getInteger(ctx, "stacks"), cap))) {
+										return startRejected(ctx);
+									}
+									return 1;
+								}))))))
 				.then(ClientCommandManager.literal("fillshulker").executes(ctx -> {
 					if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new FillShulkerTask())) return startRejected(ctx);
 					return 1;

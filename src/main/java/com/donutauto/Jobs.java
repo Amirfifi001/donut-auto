@@ -12,6 +12,7 @@ import java.util.Locale;
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
  *   buyanvil <stacks>                      (buy the cheapest full stack of anvils on the AH, stacks times)
+ *   buystack <term> <itemId> <stacks> <maxPrice>   (cheapest full 64-stack on the AH, e.g. buystack emerald_block emerald_block 1 3m)
  *   fillshulker                            (move all enchanted books into the nearest shulker box)
  *   craftemerald                           (emerald blocks -> emeralds, 2x2 grid)
  *   anvilplace                             (put anvils from the inventory on every empty saved anvil spot)
@@ -84,6 +85,13 @@ public final class Jobs {
 						int n = Integer.parseInt(w[1]);
 						if (n < 1 || n > 9) return err(where + "stacks must be 1..9");
 						tasks.add(new BuyAnvilTask(n));
+					}
+					case "buystack" -> {
+						if (w.length != 5) return err(where + "usage: buystack <term> <itemId> <stacks> <maxPrice like 3m>");
+						int n = Integer.parseInt(w[3]);
+						long cap = PriceParser.parse(w[4]);
+						if (n < 1 || n > 9 || cap < 1) return err(where + "stacks 1..9 and a price like 3m");
+						tasks.add(new BuyStackTask(w[1], w[2], n, cap));
 					}
 					case "fillshulker" -> tasks.add(new FillShulkerTask());
 					case "craftemerald" -> tasks.add(new CraftEmeraldTask());
