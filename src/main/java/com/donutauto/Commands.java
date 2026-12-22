@@ -238,6 +238,48 @@ public final class Commands {
 							}
 							return 1;
 						}))))
+				.then(ClientCommandManager.literal("stash")
+					.then(ClientCommandManager.literal("set").executes(ctx -> {
+						MinecraftClient mc = MinecraftClient.getInstance();
+						if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK || mc.world == null) {
+							say(ctx, "look at the chest first");
+							return 0;
+						}
+						BlockPos bp = hit.getBlockPos();
+						Config.Loc l = new Config.Loc();
+						l.x = bp.getX();
+						l.y = bp.getY();
+						l.z = bp.getZ();
+						l.dim = mc.world.getRegistryKey().getValue().toString();
+						Config.get().stashChest = l;
+						Config.get().save();
+						say(ctx, "stash chest saved: " + bp.toShortString());
+						return 1;
+					}))
+					.then(ClientCommandManager.literal("put")
+						.then(ClientCommandManager.argument("item", StringArgumentType.word()).executes(ctx -> {
+							net.minecraft.item.Item it = StashTask.parseItem(StringArgumentType.getString(ctx, "item"));
+							if (it == null) { say(ctx, "unknown item"); return 0; }
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new StashTask(StashTask.Mode.PUT, it, 0))) return startRejected(ctx);
+							return 1;
+						})))
+					.then(ClientCommandManager.literal("take")
+						.then(ClientCommandManager.argument("item", StringArgumentType.word())
+							.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 2304)).executes(ctx -> {
+								net.minecraft.item.Item it = StashTask.parseItem(StringArgumentType.getString(ctx, "item"));
+								if (it == null) { say(ctx, "unknown item"); return 0; }
+								if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(), new StashTask(StashTask.Mode.TAKE, it, IntegerArgumentType.getInteger(ctx, "count")))) return startRejected(ctx);
+								return 1;
+							})))))
+				.then(ClientCommandManager.literal("buyempty")
+					.then(ClientCommandManager.argument("books", IntegerArgumentType.integer(1, 10000))
+						.then(ClientCommandManager.argument("price", IntegerArgumentType.integer(1)).executes(ctx -> {
+							if (!DonutAutoClient.TASKS.startWith(MinecraftClient.getInstance(),
+								new BuyXpTask(net.minecraft.item.Items.BOOK, "book", IntegerArgumentType.getInteger(ctx, "books"), IntegerArgumentType.getInteger(ctx, "price"), Config.get().maxBookPrice))) {
+								return startRejected(ctx);
+							}
+							return 1;
+						}))))
 				.then(ClientCommandManager.literal("sellah")
 					.then(ClientCommandManager.argument("count", IntegerArgumentType.integer(1, 18))
 						.then(ClientCommandManager.argument("price", StringArgumentType.word()).executes(ctx -> {

@@ -9,6 +9,9 @@ import java.util.Locale;
  *   walk <loc>
  *   buybooks <loc> <enchant> <level> <count> <maxEmeralds>   (walks to <loc> first)
  *   anvil <helmet|chestplate|leggings|boots> <count>
+ *   stashput <item> [keep] | stashtake <item> <count>   (leftovers into / out of the stash chest, whole stacks)
+ *   ensurestack <term> <itemId> <stacks> <maxPrice>   (like buystack, but only buys what is still missing)
+ *   buyempty <books> <pricePerBook>        (order EMPTY books in /orders, instead of bookshelves)
  *   buyxp <bottles> <pricePerBottle>       (order XP bottles in /orders, waits until delivered)
  *   shower <loc> <level>                   (walks to <loc>, runs the XP shower lever until this level)
  *   buyanvil <stacks>                      (buy the cheapest full stack of anvils on the AH, stacks times)
@@ -74,6 +77,13 @@ public final class Jobs {
 						if (bottles < 1 || bottles > 100000 || price < 1) return err(where + "bottles 1..100000, price at least 1");
 						tasks.add(new BuyXpTask(bottles, price));
 					}
+					case "buyempty" -> {
+						if (w.length != 3) return err(where + "usage: buyempty <books> <pricePerBook>");
+						int cnt = Integer.parseInt(w[1]);
+						int pr = Integer.parseInt(w[2]);
+						if (cnt < 1 || cnt > 10000 || pr < 1) return err(where + "books 1..10000, price at least 1");
+						tasks.add(new BuyXpTask(net.minecraft.item.Items.BOOK, "book", cnt, pr, Config.get().maxBookPrice));
+					}
 					case "shower" -> {
 						if (w.length != 3) return err(where + "usage: shower <loc> <level>");
 						if (!Config.get().locations.containsKey(w[1])) return err(where + "unknown location " + w[1]);
@@ -94,6 +104,25 @@ public final class Jobs {
 						long cap = PriceParser.parse(w[4]);
 						if (n < 1 || n > 9 || cap < 1) return err(where + "stacks 1..9 and a price like 3m");
 						tasks.add(new BuyStackTask(w[1], w[2], n, cap));
+					}
+					case "stashput", "stashtake" -> {
+						boolean put = w[0].equalsIgnoreCase("stashput");
+						if (w.length < 2 || w.length > 3) return err(where + "usage: " + (put ? "stashput <item> [keep]" : "stashtake <item> <count>"));
+						net.minecraft.item.Item it = StashTask.parseItem(w[1]);
+						if (it == null) return err(where + "unknown item " + w[1]);
+						if (!put && w.length != 3) return err(where + "usage: stashtake <item> <count>");
+						int amt = w.length == 3 ? Integer.parseInt(w[2]) : 0;
+						if (amt < 0) return err(where + "count must be 0 or more");
+						if (Config.get().stashChest == null) return err(where + "no stash chest saved (look at it, /donutauto stash set)");
+						tasks.add(new StashTask(put ? StashTask.Mode.PUT : StashTask.Mode.TAKE, it, amt));
+					}
+					case "ensurestack" -> {
+						if (w.length != 5) return err(where + "usage: ensurestack <term> <itemId> <stacks> <maxPrice like 3m>");
+						net.minecraft.item.Item it = StashTask.parseItem(w[2]);
+						int n = Integer.parseInt(w[3]);
+						long cap = PriceParser.parse(w[4]);
+						if (it == null || n < 1 || n > 9 || cap < 1) return err(where + "bad item, stacks 1..9 or price");
+						tasks.add(new EnsureStackTask(w[1], w[2], it, n, cap));
 					}
 					case "bookshelf" -> {
 						if (w.length != 2) return err(where + "usage: bookshelf <count>");

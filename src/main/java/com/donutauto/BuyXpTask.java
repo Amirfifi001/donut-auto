@@ -56,6 +56,18 @@ public class BuyXpTask implements Task {
 	private int wait;
 	private long deadlineMs;
 
+	private net.minecraft.item.Item item = Items.EXPERIENCE_BOTTLE;
+	private String searchWord = "experience";
+	private int priceCap = -1;
+
+	/** Generic order of any item: search word as the server's search wants it, price per item. */
+	public BuyXpTask(net.minecraft.item.Item item, String searchWord, int count, int price, int priceCap) {
+		this(count, price);
+		this.item = item;
+		this.searchWord = searchWord;
+		this.priceCap = priceCap;
+	}
+
 	public BuyXpTask(int bottles, int price) {
 		this.bottles = bottles;
 		this.price = price;
@@ -63,7 +75,7 @@ public class BuyXpTask implements Task {
 
 	@Override
 	public String name() {
-		return "buy " + bottles + " xp bottles at " + price;
+		return "order " + bottles + " " + item.getName().getString() + " at " + price;
 	}
 
 	@Override
@@ -89,8 +101,8 @@ public class BuyXpTask implements Task {
 		else if (client.currentScreen instanceof SignEditScreen) client.setScreen(null);
 	}
 
-	private static int bottlesIn(ClientPlayerEntity p) {
-		return Inv.count(p, Items.EXPERIENCE_BOTTLE);
+	private int bottlesIn(ClientPlayerEntity p) {
+		return Inv.count(p, item);
 	}
 
 	@Override
@@ -102,7 +114,8 @@ public class BuyXpTask implements Task {
 		if (startBottles < 0) {
 			startBottles = bottlesIn(p);
 			Config cfg = Config.get();
-			if (price > cfg.maxBottlePrice) return fail(client, "price " + price + " is above maxBottlePrice " + cfg.maxBottlePrice);
+			int cap = priceCap > 0 ? priceCap : cfg.maxBottlePrice;
+			if (price > cap) return fail(client, "price " + price + " is above the per-item cap " + cap);
 			double total = (double) price * bottles * 1.02;
 			if (total > cfg.maxOrderSpend) {
 				return fail(client, "total about " + Math.round(total) + " is above maxOrderSpend " + cfg.maxOrderSpend);
@@ -200,7 +213,7 @@ public class BuyXpTask implements Task {
 	}
 
 	private boolean yourOrders(MinecraftClient client, ScreenHandler h) {
-		if (!Gui.findSlots(h, st -> st.isOf(Items.EXPERIENCE_BOTTLE)).isEmpty()) {
+		if (!Gui.findSlots(h, st -> st.isOf(item)).isEmpty()) {
 			return fail(client, "you already have an XP bottle order; wait for it or cancel it first");
 		}
 		return click(client, h, namedSlot(h, "New Order"), "no free order slot");
@@ -213,14 +226,14 @@ public class BuyXpTask implements Task {
 			if (!search.isOf(Items.SPYGLASS)) return fail(client, "the search button is not where expected (slot " + SLOT_SEARCH + ")");
 			return click(client, h, SLOT_SEARCH, "no search button");
 		}
-		List<Integer> bottleSlots = Gui.findSlots(h, st -> st.isOf(Items.EXPERIENCE_BOTTLE));
+		List<Integer> bottleSlots = Gui.findSlots(h, st -> st.isOf(item));
 		if (bottleSlots.isEmpty()) return fail(client, "the search did not show Bottle o' Enchanting");
 		return click(client, h, bottleSlots.get(0), "no bottle");
 	}
 
 	private boolean newOrder(MinecraftClient client, ScreenHandler h) {
 		if (h.slots.size() < 17) return fail(client, "the New Order menu has an unexpected size");
-		if (!h.getSlot(SLOT_ITEM).getStack().isOf(Items.EXPERIENCE_BOTTLE)) {
+		if (!h.getSlot(SLOT_ITEM).getStack().isOf(item)) {
 			return click(client, h, SLOT_ITEM, "no item button");
 		}
 		if (!amountSet) {
@@ -256,7 +269,7 @@ public class BuyXpTask implements Task {
 		signTicks++;
 		if (signTicks == 10) {
 			String text = switch (pending) {
-				case SEARCH -> "experience";
+				case SEARCH -> searchWord;
 				case AMOUNT -> String.valueOf(bottles);
 				case PRICE -> String.valueOf(price);
 				default -> null;

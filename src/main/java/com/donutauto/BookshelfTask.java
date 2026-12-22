@@ -32,6 +32,7 @@ public class BookshelfTask implements Task {
 	private boolean started;
 	private final Walker walker = new Walker();
 	private boolean walking;
+	private S lastLogged;
 	private Vec3d startPos;
 
 	/** After 10 ticks without books, walk onto the spot where the drop landed. */
@@ -45,6 +46,27 @@ public class BookshelfTask implements Task {
 
 	public BookshelfTask(int count) {
 		this.count = count;
+	}
+
+	private boolean shelfAlready;
+
+	/** Picks a free floor block 1.5 blocks away on one of the four sides (the way you face first), or a side that already holds a bookshelf. */
+	private boolean pickTarget(MinecraftClient client, ClientPlayerEntity p) {
+		Direction f = p.getHorizontalFacing();
+		Direction[] order = {f, f.rotateYClockwise(), f.rotateYCounterclockwise(), f.getOpposite()};
+		shelfAlready = false;
+		for (Direction d : order) {
+			BlockPos t = BlockPos.ofFloored(p.getX() + d.getOffsetX() * 1.5, p.getY(), p.getZ() + d.getOffsetZ() * 1.5);
+			boolean shelf = client.world.getBlockState(t).isOf(net.minecraft.block.Blocks.BOOKSHELF);
+			boolean free = client.world.getBlockState(t).isAir() && !client.world.getBlockState(t.down()).isAir();
+			if (shelf || free) {
+				target = t;
+				face = d;
+				shelfAlready = shelf;
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override
@@ -91,25 +113,15 @@ public class BookshelfTask implements Task {
 			started = true;
 			startPos = p.getPos();
 			if (Inv.firstSlot(p, BookshelfTask::isAxe) < 0) return fail(client, "no axe in the inventory");
-			// try the way you face first, then the other three sides; take the first spot that is free (or already holds a bookshelf)
-			Direction[] order = {p.getHorizontalFacing(), p.getHorizontalFacing().rotateYClockwise(), p.getHorizontalFacing().rotateYCounterclockwise(), p.getHorizontalFacing().getOpposite()};
-			boolean shelfAlready = false;
-			target = null;
-			for (Direction d : order) {
-				BlockPos t = BlockPos.ofFloored(p.getX() + d.getOffsetX() * 1.5, p.getY(), p.getZ() + d.getOffsetZ() * 1.5);
-				boolean shelf = client.world.getBlockState(t).isOf(net.minecraft.block.Blocks.BOOKSHELF);
-				boolean free = client.world.getBlockState(t).isAir() && !client.world.getBlockState(t.down()).isAir();
-				if (shelf || free) {
-					target = t;
-					face = d;
-					shelfAlready = shelf;
-					break;
-				}
-			}
-			if (target == null) return fail(client, "no free floor block on any side of you (move to open ground)");
+			if (!pickTarget(client, p)) return fail(client, "no free floor block on any side of you (move to open ground)");
 			if (shelfAlready) s = S.PICK_AXE; // a bookshelf is already standing there: just break it
 		}
 		Aim.at(p, Vec3d.ofCenter(target));
+		if (s != lastLogged) {
+			lastLogged = s;
+			Alerts.info(name() + ": " + s + " target " + target.toShortString() + " block " + client.world.getBlockState(target).getBlock().getName().getString()
+				+ " pos " + (int) p.getX() + " " + (int) p.getY() + " " + (int) p.getZ());
+		}
 
 		switch (s) {
 			case PICK_SHELF -> {
@@ -121,8 +133,9 @@ public class BookshelfTask implements Task {
 					Alerts.notifyUser(name() + ": no more bookshelves, " + done + " broken");
 					return true;
 				}
+				if (!pickTarget(client, p)) return fail(client, "no free floor block on any side of you (move to open ground)");
 				wait = 0;
-				s = S.WAIT_SHELF;
+				s = shelfAlready ? S.PICK_AXE : S.WAIT_SHELF;
 			}
 			case WAIT_SHELF -> {
 				if (++wait < 6) return false;
@@ -185,8 +198,7 @@ public class BookshelfTask implements Task {
 					if (walking) {
 						walking = false;
 						walker.release(client);
-						walker.start(startPos, 0.35, 100); // walk back to where we started, so the next shelf has room
-						s = S.RETURN;
+						s = S.PICK_SHELF;
 					} else {
 						s = S.PICK_SHELF;
 					}

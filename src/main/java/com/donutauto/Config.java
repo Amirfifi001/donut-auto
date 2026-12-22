@@ -105,6 +105,9 @@ public class Config {
 
 	// ---- XP orders (BuyXpTask): hard limits so a typo cannot spend too much ----
 	/** Refuse an order whose price per bottle is above this. */
+	/** The chest where leftovers are stored and taken from (/donutauto stash set). */
+	public Loc stashChest;
+	public int maxBookPrice = 6000;
 	public int maxBottlePrice = 5000;
 	/** Refuse an order whose total (with 2% tax) is above this. */
 	public long maxOrderSpend = 1_000_000;
