@@ -38,6 +38,21 @@ public class StashTask implements Task {
 	private int tries;
 	private int moved;
 	private int have = -1;
+	private int wait;
+
+	/** Right-click the chest on a side that is open to air (a chest with a block above it does not open). */
+	private boolean interact(MinecraftClient client, ClientPlayerEntity p) {
+		Direction[] order = {Direction.UP, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.DOWN};
+		for (Direction d : order) {
+			if (!client.world.getBlockState(chest.offset(d)).isAir()) continue;
+			Vec3d hit = Vec3d.ofCenter(chest).add(d.getOffsetX() * 0.5, d.getOffsetY() * 0.5, d.getOffsetZ() * 0.5);
+			Aim.at(p, hit);
+			client.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(hit, d, chest, false));
+			p.swingHand(Hand.MAIN_HAND);
+			return true;
+		}
+		return false;
+	}
 
 	public StashTask(Mode mode, Item item, int amount) {
 		this.mode = mode;
@@ -96,16 +111,27 @@ public class StashTask implements Task {
 					p.closeHandledScreen();
 					return false;
 				}
-				Aim.at(p, Vec3d.ofCenter(chest));
-				client.interactionManager.interactBlock(p, Hand.MAIN_HAND, new BlockHitResult(Vec3d.ofCenter(chest).add(0, 0.5, 0), Direction.UP, chest, false));
-				p.swingHand(Hand.MAIN_HAND);
+				if (!interact(client, p)) return fail(client, "every side of the chest is blocked, it cannot be opened");
 				guard.reset();
+				wait = 0;
 				s = S.WAIT_OPEN;
 			}
 			case WAIT_OPEN -> {
-				if (p.currentScreenHandler instanceof GenericContainerScreenHandler && Gui.screen(client) != null) {
-					cool = 6;
-					s = S.MOVE;
+				if (Gui.screen(client) != null) {
+					if (p.currentScreenHandler instanceof GenericContainerScreenHandler) {
+						cool = 6;
+						s = S.MOVE;
+					} else if (wait > 10) {
+						return fail(client, "this block opens a menu that is not a plain chest (" + p.currentScreenHandler.getClass().getSimpleName() + ")");
+					}
+				}
+				wait++;
+				if (wait % 20 == 0) {
+					if (wait > 60) {
+						return fail(client, "the chest did not open (" + client.world.getBlockState(chest).getBlock().getName().getString()
+							+ ", " + Math.round(p.getEyePos().distanceTo(Vec3d.ofCenter(chest)) * 10) / 10.0 + " blocks away). Is it blocked from above?");
+					}
+					if (!interact(client, p)) return fail(client, "every side of the chest is blocked, it cannot be opened");
 				}
 			}
 			case MOVE -> {
