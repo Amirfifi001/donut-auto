@@ -50,7 +50,8 @@ public class EnsureStackTask implements Task {
 				return true;
 			}
 			int toBuy = (need + item.getMaxCount() - 1) / item.getMaxCount();
-			inner = new BuyStackTask(term, itemId, toBuy, maxPrice);
+			inner = new BuyStackTask(term, itemId, need < item.getMaxCount() ? 1 : toBuy, maxPrice);
+			if (need < item.getMaxCount()) inner.minCount(need); // a part stack is enough: do not insist on a full one
 		}
 		return inner.tick(client);
 	}

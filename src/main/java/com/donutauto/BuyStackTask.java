@@ -34,6 +34,16 @@ public class BuyStackTask implements Task {
 	private final String term;
 	private final String itemId;
 	private final int stacks;
+	private int minCount = 64;
+	private int bestCount;
+	private int expected;
+	private int pendingCount;
+
+	/** Accept listings with at least this many items (default: full stacks of 64). */
+	public BuyStackTask minCount(int n) {
+		this.minCount = Math.max(1, Math.min(64, n));
+		return this;
+	}
 	private final long maxPrice;
 	private final Guard guard = new Guard(600, 0);
 
@@ -141,7 +151,8 @@ public class BuyStackTask implements Task {
 			case WAIT_BOUGHT -> {
 				if (DonutAutoClient.CHAT.poll(BOUGHT) != null) sawBought = true;
 				int got = anvils(p) - startAnvils;
-				if (got >= stackSize() * (bought + 1)) {
+				if (got >= expected + pendingCount) {
+					expected += pendingCount;
 					bought++;
 					Alerts.notifyUser(name() + ": bought " + bought + "/" + stacks + " (" + bestItem + " for " + PriceParser.format(bestPrice) + ")");
 					if (bought >= stacks) {
@@ -197,13 +208,14 @@ public class BuyStackTask implements Task {
 		long cap = maxPrice;
 		for (int slot = 0; slot < 45; slot++) {
 			ItemStack st = h.getSlot(slot).getStack();
-			if (st.isEmpty() || !isAnvil(st) || !kindAllowed(st) || st.getCount() != stackSize()) continue;
+			if (st.isEmpty() || !isAnvil(st) || !kindAllowed(st) || st.getCount() < minCount) continue;
 			long price = priceOf(st);
 			if (price > 0 && price < bestPrice) {
 				bestPrice = price;
 				bestPage = page;
 				bestSlot = slot;
 				bestItem = st.getName().getString();
+				bestCount = st.getCount();
 			}
 		}
 		// The list is sorted by price (lowest first), so the first page that has a full stack has the cheapest one:
@@ -216,11 +228,11 @@ public class BuyStackTask implements Task {
 			return false;
 		}
 		// a stack was found on this page, or there are no more pages
-		if (bestSlot < 0) return fail(client, "no full stack of " + stackSize() + " " + itemId + " was found on the auction house");
+		if (bestSlot < 0) return fail(client, "no listing of at least " + minCount + " " + itemId + " was found on the auction house");
 		if (bestPrice > cap) {
 			return fail(client, "the cheapest stack costs " + PriceParser.format(bestPrice) + ", above maxPrice " + PriceParser.format(cap));
 		}
-		Alerts.info(name() + ": cheapest is " + bestItem + " x" + stackSize() + " for " + PriceParser.format(bestPrice) + " on page " + bestPage);
+		Alerts.info(name() + ": cheapest is " + bestItem + " x" + bestCount + " for " + PriceParser.format(bestPrice) + " on page " + bestPage);
 		s = S.GOTO;
 		actedKey = "";
 		guard.reset();
@@ -232,7 +244,7 @@ public class BuyStackTask implements Task {
 		if (page == bestPage) {
 			ItemStack st = h.getSlot(bestSlot).getStack();
 			long price = priceOf(st);
-			if (!isAnvil(st) || st.getCount() != stackSize() || price != bestPrice || price > maxPrice) {
+			if (!isAnvil(st) || st.getCount() != bestCount || price != bestPrice || price > maxPrice) {
 				// somebody bought it or the list moved: look again from the start
 				if (++rescans > 2) return fail(client, "the listing keeps changing; try again");
 				s = S.OPEN;
@@ -240,6 +252,7 @@ public class BuyStackTask implements Task {
 			}
 			DonutAutoClient.CHAT.clearUnread();
 			if (!Gui.click(client, h.syncId, bestSlot, 0, SlotActionType.PICKUP)) return false;
+			pendingCount = bestCount;
 			actedKey = key;
 			wait = 0;
 			sawBought = false;
